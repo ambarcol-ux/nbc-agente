@@ -1,105 +1,161 @@
-// Procesa cada mensaje que llega por WhatsApp: CRM, autorización de datos, voz, agente y alertas.
+// Procesa cada mensaje que llega por WhatsApp, Instagram o Messenger:
+// CRM, autorización de datos (Ley 1581), voz, agente, agenda, enlace de pago y alertas.
 import { admin } from './supabase';
 import * as wa from './whatsapp';
+import { canalMeta, canalWhatsapp, type Canal, type TipoCanal } from './canales';
 import { vozATexto, textoAVoz } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
 import { costoUsd, SIN_SALDO } from './consumo-ia';
+import { horariosLibres, crearEvento, textoCorto, textoHora, type Agenda } from './agenda';
+import { crearEnlace, referencia, type Pasarela } from './pagos';
 
 export const AVISO_VERSION = '2027-01';
 
+/** Mensaje entrante ya normalizado, venga del canal que venga. */
+export type Entrante = {
+  canal: TipoCanal; de: string; id: string; tipo: 'texto' | 'audio' | 'imagen' | 'documento';
+  texto: string; boton?: string; perfil?: string; mediaId?: string;
+  referral?: { anuncio_id?: string; titulo?: string; ctwa_clid?: string };
+  audio?: () => Promise<{ datos: ArrayBuffer; mime: string }>;
+};
+
+const CAMPOS = 'id, nombre, plan, agencia_id, agente_activo, wa_token, phone_number_id, page_token, fb_page_id, ig_id, humano_whatsapp, humano_nombre, aviso_privacidad, razon_social, responsable_datos, pausado_por_cartera, google_refresh_token, google_calendario, agenda, pasarela, pasarela_llave';
+type Negocio = {
+  id: string; nombre: string; plan: string; agente_activo: boolean; wa_token: string | null; phone_number_id: string | null; page_token: string | null;
+  humano_whatsapp: string | null; humano_nombre: string | null; aviso_privacidad: string | null; razon_social: string | null; responsable_datos: string | null;
+  pausado_por_cartera: boolean; google_refresh_token: string | null; google_calendario: string | null; agenda: Agenda; pasarela: Pasarela | null; pasarela_llave: string | null;
+};
+type SB = ReturnType<typeof admin>;
+
+// ---------- WhatsApp Cloud API ----------
 type MensajeWa = {
   id: string; from: string; timestamp: string; type: string;
   text?: { body: string };
   audio?: { id: string; mime_type?: string };
   image?: { id: string; caption?: string };
   document?: { id: string; caption?: string; filename?: string };
-  interactive?: { button_reply?: { id: string; title: string } };
+  interactive?: { button_reply?: { id: string; title: string }; list_reply?: { id: string; title: string } };
   button?: { payload: string; text: string };
   referral?: { source_id?: string; source_type?: string; headline?: string; ctwa_clid?: string };
 };
 
-export async function procesarCambio(valor: {
-  metadata?: { phone_number_id: string };
-  contacts?: { profile?: { name?: string }; wa_id: string }[];
-  messages?: MensajeWa[];
-  statuses?: unknown[];
-}) {
+export async function procesarCambio(valor: { metadata?: { phone_number_id: string }; contacts?: { profile?: { name?: string }; wa_id: string }[]; messages?: MensajeWa[] }) {
   if (!valor.messages?.length || !valor.metadata) return;
   const sb = admin();
-  const { data: negocio } = await sb.from('negocios')
-    .select('id, nombre, plan, agente_activo, wa_token, phone_number_id, humano_whatsapp, humano_nombre, aviso_privacidad, razon_social, responsable_datos')
-    .eq('phone_number_id', valor.metadata.phone_number_id).maybeSingle();
+  const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('phone_number_id', valor.metadata.phone_number_id).maybeSingle<Negocio>();
   if (!negocio?.wa_token) return;
-  const canal: wa.Canal = { phoneNumberId: negocio.phone_number_id!, token: negocio.wa_token };
+  const canal = canalWhatsapp(negocio.phone_number_id!, negocio.wa_token);
+  const token = negocio.wa_token;
   await sb.from('negocios').update({ ultimo_mensaje_at: new Date().toISOString() }).eq('id', negocio.id);
-
   for (const m of valor.messages) {
-    const perfil = valor.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
-    await procesarMensaje(sb, negocio, canal, m, perfil).catch((e) => console.error('[mensaje]', negocio.id, e));
+    const resp = m.interactive?.button_reply ?? m.interactive?.list_reply;
+    const e: Entrante = {
+      canal: 'whatsapp', de: m.from, id: m.id, perfil: valor.contacts?.find((c) => c.wa_id === m.from)?.profile?.name,
+      tipo: m.type === 'audio' ? 'audio' : m.type === 'image' ? 'imagen' : m.type === 'document' ? 'documento' : 'texto',
+      texto: m.text?.body ?? resp?.title ?? m.button?.text ?? m.image?.caption ?? m.document?.caption ?? '',
+      boton: resp?.id ?? m.button?.payload, mediaId: m.audio?.id ?? m.image?.id ?? m.document?.id,
+      referral: m.referral ? { anuncio_id: m.referral.source_id, titulo: m.referral.headline, ctwa_clid: m.referral.ctwa_clid } : undefined,
+      audio: m.audio ? () => wa.descargarMedia(token, m.audio!.id) : undefined,
+    };
+    if (e.tipo === 'imagen' && !e.texto) e.texto = '(envió una imagen)';
+    if (e.tipo === 'documento' && !e.texto) e.texto = `(envió un documento ${m.document?.filename ?? ''})`;
+    await procesarEntrante(sb, negocio, canal, e).catch((err) => console.error('[mensaje]', negocio.id, err));
   }
 }
 
-type Negocio = { id: string; nombre: string; plan: string; agente_activo: boolean; humano_whatsapp: string | null; humano_nombre: string | null; aviso_privacidad: string | null; razon_social: string | null; responsable_datos: string | null };
-type SB = ReturnType<typeof admin>;
+// ---------- Instagram y Messenger (Messenger Platform) ----------
+type EventoMeta = {
+  sender: { id: string }; recipient: { id: string }; timestamp: number;
+  message?: { mid: string; text?: string; is_echo?: boolean; quick_reply?: { payload: string }; attachments?: { type: string; payload?: { url?: string } }[] };
+  postback?: { mid?: string; title: string; payload: string };
+  referral?: { ad_id?: string; ads_context_data?: { ad_title?: string } };
+};
 
-async function procesarMensaje(sb: SB, negocio: Negocio, canal: wa.Canal, m: MensajeWa, perfil?: string) {
+export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: string; messaging?: EventoMeta[] }) {
+  if (!entrada.messaging?.length) return;
+  const sb = admin();
+  const tipo: TipoCanal = objeto === 'instagram' ? 'instagram' : 'messenger';
+  const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq(tipo === 'instagram' ? 'ig_id' : 'fb_page_id', entrada.id).maybeSingle<Negocio>();
+  if (!negocio?.page_token) return;
+  if (negocio.plan === 'responde') return; // Instagram y Messenger son de Vende y Crece
+  const canal = canalMeta(tipo, negocio.page_token);
+  for (const ev of entrada.messaging) {
+    const msg = ev.message;
+    if (msg?.is_echo || ev.sender.id === entrada.id) continue;
+    if (!msg && !ev.postback) continue;
+    const adj = msg?.attachments?.[0];
+    const ref = ev.referral ?? (msg as { referral?: EventoMeta['referral'] } | undefined)?.referral;
+    const e: Entrante = {
+      canal: tipo, de: ev.sender.id, id: msg?.mid ?? ev.postback?.mid ?? `${ev.sender.id}-${ev.timestamp}`,
+      tipo: adj?.type === 'audio' ? 'audio' : adj?.type === 'image' ? 'imagen' : adj?.type === 'file' ? 'documento' : 'texto',
+      texto: msg?.text ?? ev.postback?.title ?? '', boton: msg?.quick_reply?.payload ?? ev.postback?.payload,
+      referral: ref?.ad_id ? { anuncio_id: ref.ad_id, titulo: ref.ads_context_data?.ad_title } : undefined,
+      audio: adj?.type === 'audio' && adj.payload?.url ? async () => {
+        const r = await fetch(adj.payload!.url!); return { datos: await r.arrayBuffer(), mime: r.headers.get('content-type') ?? 'audio/mp4' };
+      } : undefined,
+    };
+    if (e.tipo === 'imagen' && !e.texto) e.texto = '(envió una imagen)';
+    if (e.tipo === 'documento' && !e.texto) e.texto = '(envió un archivo)';
+    await procesarEntrante(sb, negocio, canal, e).catch((err) => console.error('[meta]', negocio.id, err));
+  }
+}
+
+// ---------- Flujo común ----------
+async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entrante) {
   // 1. Contacto en el CRM (con el anuncio que lo trajo, si viene de uno)
-  let { data: contacto } = await sb.from('contactos').select('*').eq('negocio_id', negocio.id).eq('wa_id', m.from).maybeSingle();
+  let { data: contacto } = await sb.from('contactos').select('*').eq('negocio_id', negocio.id).eq('canal', m.canal).eq('wa_id', m.de).maybeSingle();
   const nuevo = !contacto;
   if (!contacto) {
     const { data } = await sb.from('contactos').insert({
-      negocio_id: negocio.id, wa_id: m.from, nombre: perfil ?? null,
-      origen: m.referral ? 'anuncio' : 'organico', anuncio_id: m.referral?.source_id ?? null, anuncio_titulo: m.referral?.headline ?? null,
+      negocio_id: negocio.id, canal: m.canal, wa_id: m.de, nombre: m.perfil ?? null,
+      origen: m.referral ? 'anuncio' : 'organico', anuncio_id: m.referral?.anuncio_id ?? null, anuncio_titulo: m.referral?.titulo ?? null, ctwa_clid: m.referral?.ctwa_clid ?? null,
     }).select('*').single();
     contacto = data;
     await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'conversacion', cantidad: 1 });
   }
   if (!contacto) return;
 
-  // 2. Texto del mensaje (las notas de voz se transcriben)
-  let texto = m.text?.body ?? m.interactive?.button_reply?.title ?? m.button?.text ?? m.image?.caption ?? m.document?.caption ?? '';
-  const boton = m.interactive?.button_reply?.id ?? m.button?.payload;
-  let tipo = 'texto';
-  if (m.type === 'audio' && m.audio) {
-    tipo = 'audio';
+  // 2. Las notas de voz se transcriben
+  let texto = m.texto;
+  if (m.tipo === 'audio' && m.audio) {
     try {
-      const { datos, mime } = await wa.descargarMedia(canal.token, m.audio.id);
+      const { datos, mime } = await m.audio();
       const t = await vozATexto(datos, mime);
       texto = t.texto;
       await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'voz_stt_seg', cantidad: t.segundos });
     } catch (e) { console.error('[voz]', e); texto = '(nota de voz que no se pudo escuchar)'; }
-  } else if (m.type === 'image') { tipo = 'imagen'; texto = texto || '(envió una imagen)'; }
-  else if (m.type === 'document') { tipo = 'documento'; texto = texto || `(envió un documento ${m.document?.filename ?? ''})`; }
+  }
 
   const { error: dup } = await sb.from('mensajes').insert({
-    negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'entrante', autor: 'cliente', tipo, texto,
-    media_id: m.audio?.id ?? m.image?.id ?? m.document?.id ?? null, wa_message_id: m.id,
+    negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'entrante', autor: 'cliente', tipo: m.tipo, texto, media_id: m.mediaId ?? null, wa_message_id: m.id,
   });
   if (dup) return; // Meta reintenta el webhook: ya lo procesamos
   await sb.from('contactos').update({ ultimo_mensaje_at: new Date().toISOString(), ...(contacto.etapa === 'nuevo' ? { etapa: 'conversando' } : {}) }).eq('id', contacto.id);
-  await wa.marcarLeido(canal, m.id);
+  await canal.leido?.(m.id).catch(() => {});
+
+  const decir = (t: string, autor = 'agente') => enviar(sb, canal, negocio.id, contacto!.id, m.de, t, autor);
 
   // 3. Autorización de datos (Ley 1581) antes de tratar sus datos
+  const boton = m.boton;
   if (!contacto.consentimiento_at) {
     if (boton === 'ley1581_si' || boton === 'ley1581_no') {
       const acepta = boton === 'ley1581_si';
       await sb.from('consentimientos').insert({ negocio_id: negocio.id, contacto_id: contacto.id, aviso_version: AVISO_VERSION, aceptado: acepta, tipo: 'tratamiento', evidencia: `Botón: ${texto} (${m.id})` });
       if (!acepta) {
-        await enviar(sb, canal, negocio.id, contacto.id, m.from, 'Entendido, no guardaremos tus datos. Si quieres que te atienda una persona, escribe "asesor".', 'sistema');
+        await decir('Entendido, no guardaremos tus datos. Si quieres que te atienda una persona, escribe "asesor".', 'sistema');
         await sb.from('contactos').update({ en_humano: true, motivo_humano: 'No autorizó el tratamiento de datos' }).eq('id', contacto.id);
         return;
       }
       await sb.from('contactos').update({ consentimiento_at: new Date().toISOString() }).eq('id', contacto.id);
-      contacto.consentimiento_at = new Date().toISOString();
       // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581)
       const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
-      const idc = await wa.enviarBotones(canal, m.from, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => null);
+      const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
       await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_comercial] ' + pregunta, wa_message_id: idc ?? null });
     } else {
       const aviso = negocio.aviso_privacidad || `¡Hola! Gracias por escribir a ${negocio.nombre}. Para atenderte, ${negocio.razon_social ?? negocio.nombre} tratará tus datos según su política de privacidad (Ley 1581 de 2012), solo para responderte y darte información de nuestros productos. Puedes conocerlos, actualizarlos o pedir que los borremos escribiendo a ${negocio.responsable_datos ?? 'nuestro responsable de datos'}. ¿Nos autorizas?`;
       if (nuevo || !(await yaPreguntoAviso(sb, contacto.id))) {
-        const id = await wa.enviarBotones(canal, m.from, aviso, [{ id: 'ley1581_si', titulo: 'Sí, autorizo' }, { id: 'ley1581_no', titulo: 'No autorizo' }]);
+        const id = await canal.botones(m.de, aviso, [{ id: 'ley1581_si', titulo: 'Sí, autorizo' }, { id: 'ley1581_no', titulo: 'No autorizo' }]);
         await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_privacidad] ' + aviso, wa_message_id: id ?? null });
       }
       return;
@@ -110,14 +166,44 @@ async function procesarMensaje(sb: SB, negocio: Negocio, canal: wa.Canal, m: Men
     const si = boton === 'comercial_si';
     await sb.from('contactos').update({ comercial: si }).eq('id', contacto.id);
     await sb.from('consentimientos').insert({ negocio_id: negocio.id, contacto_id: contacto.id, aviso_version: AVISO_VERSION, aceptado: si, tipo: 'comercial', evidencia: `Botón: ${texto} (${m.id})` });
-    if (boton === 'baja') { await enviar(sb, canal, negocio.id, contacto.id, m.from, 'Listo, no te enviaremos más promociones. Si necesitas algo, aquí estamos.', 'sistema'); return; }
+    if (boton === 'baja') { await decir('Listo, no te enviaremos más promociones. Si necesitas algo, aquí estamos.', 'sistema'); return; }
     if (!si) return;
   }
 
-  // 4. Si está con una persona o el agente no está activo, solo avisamos
-  if (contacto.en_humano || !negocio.agente_activo) return;
+  // 4. Si está con una persona, el agente no está activo o el servicio está pausado por cartera, no responde
+  if (contacto.en_humano || !negocio.agente_activo || negocio.pausado_por_cartera) return;
 
-  // 5. Respuesta del agente
+  // 5. Botones de la agenda: el cliente eligió un horario
+  if (boton?.startsWith('cita|') && negocio.google_refresh_token) {
+    const [, iso, servicio] = boton.split('|');
+    const inicio = new Date(iso);
+    try {
+      const libres = await horariosLibres(negocio.google_refresh_token, negocio.google_calendario || 'primary', negocio.agenda, new Date(inicio.getTime() - 60e3), 1);
+      if (!libres.length || Math.abs(libres[0].getTime() - inicio.getTime()) > 60e3) {
+        await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, 'Ese horario se acaba de ocupar 🙈 Estos son los siguientes disponibles:', inicio, servicio);
+        return;
+      }
+      const quien = contacto.nombre ?? m.perfil ?? 'Cliente';
+      const ev = await crearEvento(negocio.google_refresh_token, negocio.google_calendario || 'primary', inicio, negocio.agenda.duracion_min,
+        `${servicio || 'Cita'} · ${quien}`, `Agendada por el agente en ${m.canal}. Contacto: ${m.canal === 'whatsapp' ? '+' + m.de : m.de}`);
+      await sb.from('citas').insert({ negocio_id: negocio.id, contacto_id: contacto.id, servicio: servicio || null, inicio: inicio.toISOString(), fin: ev.fin.toISOString(), google_evento_id: ev.id });
+      await sb.from('contactos').update({ fecha_cita: inicio.toISOString(), etapa: 'negociando', temperatura: 'caliente' }).eq('id', contacto.id);
+      await decir(`¡Listo! Te esperamos el ${textoHora(inicio)}${servicio ? ` para ${servicio}` : ''}. Si necesitas cambiarla, escríbeme por aquí.`);
+      await alertar(sb, negocio, 'cita', `Nueva cita: ${quien} el ${textoHora(inicio)}${servicio ? ` (${servicio})` : ''}.`);
+    } catch (e) {
+      console.error('[agenda]', e);
+      await decir('No pude confirmar la cita en este momento. Ya le aviso a una persona para que te la confirme.');
+      await alertar(sb, negocio, 'humano', `No se pudo agendar la cita de ${contacto.nombre ?? m.de}: ${(e as Error).message.slice(0, 150)}`);
+    }
+    return;
+  }
+  if (boton?.startsWith('citamas|') && negocio.google_refresh_token) {
+    const [, iso, servicio] = boton.split('|');
+    await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, 'Estos son los siguientes horarios disponibles:', new Date(new Date(iso).getTime() + 60e3), servicio);
+    return;
+  }
+
+  // 6. Respuesta del agente
   const { data: hist } = await sb.from('mensajes').select('autor, texto, created_at').eq('contacto_id', contacto.id)
     .neq('autor', 'sistema').order('created_at', { ascending: false }).limit(30);
   const historial: Turno[] = (hist ?? []).reverse().filter((h) => h.texto).map((h) => ({
@@ -141,7 +227,7 @@ async function procesarMensaje(sb: SB, negocio: Negocio, canal: wa.Canal, m: Men
   }
   const o = resultado.salida;
   if (!o) return;
-  const r = { texto: o.respuesta.trim() };
+  let respuesta = o.respuesta.trim();
 
   const cambios: Record<string, unknown> = {};
   if (o.temperatura) cambios.temperatura = o.temperatura;
@@ -152,37 +238,88 @@ async function procesarMensaje(sb: SB, negocio: Negocio, canal: wa.Canal, m: Men
   if (o.no_contactar) cambios.comercial = false;
   if (Object.keys(cambios).length) await sb.from('contactos').update(cambios).eq('id', contacto.id);
   if (o.no_contactar) await sb.from('consentimientos').insert({ negocio_id: negocio.id, contacto_id: contacto.id, aviso_version: AVISO_VERSION, aceptado: false, tipo: 'comercial', evidencia: `Pidió no recibir más mensajes (${m.id})` });
-  if (o.etapa === 'ganado' && contacto.etapa !== 'ganado') {
-    const { count } = await sb.from('mensajes').select('id', { count: 'exact', head: true }).eq('contacto_id', contacto.id).eq('autor', 'seguimiento');
-    await sb.from('ventas').insert({ negocio_id: negocio.id, contacto_id: contacto.id, valor: o.valor_venta || 0, por: 'agente', recuperada: (count ?? 0) > 0 });
-  }
-  const quien = contacto.nombre ?? o.nombre_cliente ?? perfil ?? 'Un cliente';
+  if (o.etapa === 'ganado' && contacto.etapa !== 'ganado') await registrarVenta(sb, negocio.id, contacto.id, o.valor_venta || 0, 'agente');
+  const quien = contacto.nombre ?? o.nombre_cliente ?? m.perfil ?? 'Un cliente';
+  const donde = m.canal === 'whatsapp' ? `+${m.de}` : m.canal;
   if (o.temperatura === 'caliente' && contacto.temperatura !== 'caliente') {
-    await alertar(sb, canal, negocio, 'cliente_caliente', `Cliente caliente: ${quien} (+${m.from}). ${o.temperatura_motivo || o.resumen}`);
+    await alertar(sb, negocio, 'cliente_caliente', `Cliente caliente: ${quien} (${donde}). ${o.temperatura_motivo || o.resumen}`);
   }
   if (o.falta_informacion) await sb.from('sin_respuesta').insert({ negocio_id: negocio.id, pregunta: o.falta_informacion, contacto_id: contacto.id });
   if (o.atender_persona) {
     await sb.from('contactos').update({ en_humano: true, motivo_humano: o.motivo || o.resumen }).eq('id', contacto.id);
-    await alertar(sb, canal, negocio, 'humano', `${quien} (+${m.from}) necesita una persona: ${o.motivo || o.resumen}`);
+    await alertar(sb, negocio, 'humano', `${quien} (${donde}) necesita una persona: ${o.motivo || o.resumen}`);
   }
 
-  if (!r.texto) return;
-  // Si el cliente habló con nota de voz, respondemos con voz mientras queden minutos del plan
-  if (tipo === 'audio' && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
+  // Enlace de pago dentro del chat (Vende y Crece)
+  if (ctx.pagos && o.cobrar_valor > 0 && negocio.pasarela && negocio.pasarela_llave) {
     try {
-      const audio = await textoAVoz(r.texto);
-      const id = await wa.enviarAudio(canal, m.from, audio);
-      await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'agente', tipo: 'audio', texto: r.texto, wa_message_id: id ?? null });
-      await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'voz_tts_car', cantidad: r.texto.length });
+      const ref = referencia('PAG');
+      const sitio = process.env.NEXT_PUBLIC_SITIO_URL ?? '';
+      const url = await crearEnlace(negocio.pasarela, negocio.pasarela_llave, {
+        referencia: ref, valor: o.cobrar_valor, descripcion: o.cobrar_descripcion || `Compra en ${negocio.nombre}`,
+        notificacion: negocio.pasarela === 'mercadopago' ? `${sitio}/api/pagos/mercadopago?n=${negocio.id}` : undefined,
+      });
+      await sb.from('cobros_chat').insert({ negocio_id: negocio.id, contacto_id: contacto.id, pasarela: negocio.pasarela, referencia: ref, valor: o.cobrar_valor, descripcion: o.cobrar_descripcion || null, url });
+      respuesta = `${respuesta}\n\nAquí puedes pagar de forma segura: ${url}`.trim();
+    } catch (e) {
+      console.error('[pago]', e);
+      await alertar(sb, negocio, 'humano', `No se pudo crear el enlace de pago para ${quien}: ${(e as Error).message.slice(0, 150)}`);
+    }
+  }
+
+  // Agenda: ofrece horarios libres del calendario en botones (Vende y Crece)
+  if (ctx.agenda && o.agendar && negocio.google_refresh_token) {
+    const desde = o.agendar_desde && !isNaN(Date.parse(o.agendar_desde)) ? new Date(o.agendar_desde) : new Date();
+    try { await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, respuesta || '¿Qué horario te queda mejor?', desde, o.servicio_cita); return; }
+    catch (e) { console.error('[agenda]', e); }
+  }
+
+  if (!respuesta) return;
+  // Si el cliente habló con nota de voz, respondemos con voz mientras queden minutos del plan
+  if (m.tipo === 'audio' && canal.audio && !respuesta.includes('http') && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
+    try {
+      const audio = await textoAVoz(respuesta);
+      const id = await canal.audio(m.de, audio);
+      await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'agente', tipo: 'audio', texto: respuesta, wa_message_id: id ?? null });
+      await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'voz_tts_car', cantidad: respuesta.length });
       return;
     } catch (e) { console.error('[tts]', e); }
   }
-  await enviar(sb, canal, negocio.id, contacto.id, m.from, r.texto, 'agente');
+  await decir(respuesta);
 }
 
-async function enviar(sb: SB, canal: wa.Canal, negocioId: string, contactoId: string, a: string, texto: string, autor: string) {
-  const id = await wa.enviarTexto(canal, a, texto);
+async function ofrecerHorarios(sb: SB, negocio: Negocio, canal: Canal, contactoId: string, a: string, texto: string, desde: Date, servicio = '') {
+  const libres = await horariosLibres(negocio.google_refresh_token!, negocio.google_calendario || 'primary', negocio.agenda, desde, 5);
+  const s = (servicio || '').replace(/\|/g, ' ').slice(0, 40);
+  if (!libres.length) {
+    await enviar(sb, canal, negocio.id, contactoId, a, `${texto}\n\nPor ahora no veo espacios libres en los próximos 14 días. Ya le aviso a una persona para buscarte un horario.`, 'agente');
+    await alertar(sb, negocio, 'humano', 'Un cliente quiere cita y no hay horarios libres en el calendario.');
+    return;
+  }
+  const botones = libres.map((d) => ({ id: `cita|${d.toISOString()}|${s}`, titulo: textoCorto(d) }));
+  botones.push({ id: `citamas|${libres[libres.length - 1].toISOString()}|${s}`, titulo: 'Más horarios' });
+  const id = await canal.botones(a, texto, botones);
+  await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contactoId, direccion: 'saliente', autor: 'agente', texto: `${texto}\n[Horarios: ${libres.map(textoHora).join(' · ')}]`, wa_message_id: id ?? null });
+}
+
+/** Registra una venta cerrada. Es "recuperada" si antes hubo seguimiento o remarketing. */
+export async function registrarVenta(sb: SB, negocioId: string, contactoId: string, valor: number, por: 'agente' | 'humano') {
+  const { count } = await sb.from('mensajes').select('id', { count: 'exact', head: true }).eq('contacto_id', contactoId).in('autor', ['seguimiento', 'campana']);
+  await sb.from('ventas').insert({ negocio_id: negocioId, contacto_id: contactoId, valor, por, recuperada: (count ?? 0) > 0 });
+  await sb.from('contactos').update({ etapa: 'ganado', valor_venta: valor }).eq('id', contactoId);
+}
+
+async function enviar(sb: SB, canal: Canal, negocioId: string, contactoId: string, a: string, texto: string, autor: string) {
+  const id = await canal.texto(a, texto);
   await sb.from('mensajes').insert({ negocio_id: negocioId, contacto_id: contactoId, direccion: 'saliente', autor, texto, wa_message_id: id ?? null });
+}
+
+/** Canal para escribirle a un contacto ya guardado (lo usan el panel, el seguimiento y las campañas). */
+export async function canalDeContacto(sb: SB, negocioId: string, canal: TipoCanal): Promise<Canal | null> {
+  const { data: n } = await sb.from('negocios').select('wa_token, phone_number_id, page_token').eq('id', negocioId).single();
+  if (!n) return null;
+  if (canal === 'whatsapp') return n.wa_token && n.phone_number_id ? canalWhatsapp(n.phone_number_id, n.wa_token) : null;
+  return n.page_token ? canalMeta(canal, n.page_token) : null;
 }
 
 async function yaPreguntoAviso(sb: SB, contactoId: string) {
@@ -197,14 +334,15 @@ async function quedaVoz(sb: SB, negocioId: string, plan: Plan) {
   return caracteres / 900 < (PLANES[plan]?.minutosVoz ?? 0); // ~900 caracteres por minuto de voz
 }
 
-/** Alerta en el panel y al celular de la persona encargada. */
-export async function alertar(sb: SB, canal: wa.Canal, negocio: Negocio, tipo: string, detalle: string) {
+/** Alerta en el panel y al WhatsApp de la persona encargada (usa el número del negocio). */
+export async function alertar(sb: SB, negocio: { id: string; humano_whatsapp: string | null; wa_token?: string | null; phone_number_id?: string | null }, tipo: string, detalle: string) {
   await sb.from('alertas').insert({ negocio_id: negocio.id, tipo, detalle });
-  if (!negocio.humano_whatsapp) return;
+  if (!negocio.humano_whatsapp || !negocio.wa_token || !negocio.phone_number_id) return;
+  const c = { phoneNumberId: negocio.phone_number_id, token: negocio.wa_token };
   // Fuera de la ventana de 24 h solo se puede escribir con plantilla aprobada.
   const plantilla = process.env.META_PLANTILLA_ALERTA;
   try {
-    if (plantilla) await wa.enviarPlantilla(canal, negocio.humano_whatsapp, plantilla, [detalle.slice(0, 900)]);
-    else await wa.enviarTexto(canal, negocio.humano_whatsapp, `🔔 ${detalle}`);
+    if (plantilla) await wa.enviarPlantilla(c, negocio.humano_whatsapp, plantilla, [detalle.slice(0, 900)]);
+    else await wa.enviarTexto(c, negocio.humano_whatsapp, `🔔 ${detalle}`);
   } catch (e) { console.error('[alerta]', e); }
 }

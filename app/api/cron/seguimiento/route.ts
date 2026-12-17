@@ -2,7 +2,7 @@ import { json, cronValido } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { enviarPlantilla } from '@/lib/whatsapp';
 
-// Vende y Crece: seguimiento automático a quien no respondió (24 horas, 3 días, 7 días) con plantilla aprobada.
+// Vende y Crece: seguimiento automático por WhatsApp (Instagram y Messenger no permiten escribir pasadas 24 horas) a quien no respondió (24 horas, 3 días, 7 días) con plantilla aprobada.
 const ESPERAS = [24, 72, 168];
 
 export async function GET(req: Request) {
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   let enviados = 0;
   for (const n of negocios ?? []) {
     const { data: contactos } = await sb.from('contactos').select('id, wa_id, nombre, ultimo_mensaje_at')
-      .eq('negocio_id', n.id).in('etapa', ['conversando', 'interesado', 'negociando']).eq('en_humano', false).not('consentimiento_at', 'is', null).eq('comercial', true)
+      .eq('negocio_id', n.id).eq('canal', 'whatsapp').in('etapa', ['conversando', 'interesado', 'negociando']).eq('en_humano', false).not('consentimiento_at', 'is', null).eq('comercial', true)
       .lte('ultimo_mensaje_at', new Date(Date.now() - 24 * 3600e3).toISOString()).limit(200);
     for (const c of contactos ?? []) {
       const { count } = await sb.from('mensajes').select('id', { count: 'exact', head: true }).eq('contacto_id', c.id).eq('autor', 'seguimiento').gte('created_at', c.ultimo_mensaje_at!);

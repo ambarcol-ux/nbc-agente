@@ -11,11 +11,15 @@ const claude = new Proxy({} as Anthropic, { get: (_, k) => Reflect.get((cliente 
 export const MODELO_CHAT = process.env.AGENTE_MODELO || 'claude-haiku-5-5';
 export const MODELO_PESADO = process.env.AGENTE_MODELO_PESADO || 'claude-opus-5-5';
 
-export type Contexto = { sistema: string; negocio: { id: string; nombre: string; agente_nombre: string; plan: string } };
+export type Contexto = { sistema: string; negocio: { id: string; nombre: string; agente_nombre: string; plan: string }; agenda: boolean; pagos: boolean };
 
 /** Arma el contexto fijo del agente. Va primero y en caché porque casi nunca cambia. */
 export async function contextoAgente(sb: SupabaseClient, negocioId: string): Promise<Contexto> {
   const { data: n } = await sb.from('negocios').select('id, nombre, sector, plan, agente_nombre, agencia_id, humano_nombre, horario_humano').eq('id', negocioId).single();
+  // Lo que el plan permite y el negocio conectó (columnas privadas: se leen con permisos de servidor)
+  const { data: priv } = await sb.from('negocios').select('google_refresh_token, pasarela, pasarela_llave').eq('id', negocioId).maybeSingle();
+  const superior = n ? n.plan !== 'responde' : false;
+  const agenda = superior && !!priv?.google_refresh_token, pagos = superior && !!priv?.pasarela && !!priv?.pasarela_llave;
   if (!n) throw new Error('Negocio no encontrado');
   const [{ data: base }, { data: plantilla }, { data: form }, { data: kb }, { data: faq }] = await Promise.all([
     sb.from('instrucciones_base').select('contenido').eq('agencia_id', n.agencia_id).eq('activa', true).maybeSingle(),
@@ -36,13 +40,16 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string): Pro
     faq?.length ? '## Preguntas frecuentes aprobadas\n' + faq.map((f) => `P: ${f.pregunta}\nR: ${f.respuesta}`).join('\n\n') : '',
     n.humano_nombre ? `Cuando haga falta una persona, es ${n.humano_nombre}${n.horario_humano ? ` (horario ${n.horario_humano})` : ''}: dile al cliente que le escribe enseguida.` : '',
   ];
-  return { sistema: partes.filter(Boolean).join('\n\n'), negocio: { id: n.id, nombre: n.nombre, agente_nombre: n.agente_nombre, plan: n.plan } };
+  partes.push(`## Capacidades activas
+- Agenda: ${agenda ? 'sí. Cuando el cliente quiera una cita, pon agendar=true y servicio_cita: le llegan los horarios libres como botones para tocar uno. En tu respuesta dile que le envías los horarios; no escribas horas tú.' : 'no. Si quiere cita, toma sus datos y marca atender_persona.'}
+- Pagos: ${pagos ? 'sí. Cuando el cliente confirme qué compra y el valor total esté claro según los precios del negocio, pon cobrar_valor y cobrar_descripcion: el enlace de pago llega justo después de tu mensaje. No escribas tú el enlace.' : 'no. Da los medios de pago del formulario.'}`);
+  return { sistema: partes.filter(Boolean).join('\n\n'), negocio: { id: n.id, nombre: n.nombre, agente_nombre: n.agente_nombre, plan: n.plan }, agenda, pagos };
 }
 
 // Respuesta en una sola llamada con salida estructurada (mismo patrón que la IA de WhatsApp del ERP Ámbar).
 const ESQUEMA = {
   type: 'object', additionalProperties: false,
-  required: ['respuesta', 'temperatura', 'temperatura_motivo', 'etapa', 'objecion', 'valor_venta', 'nombre_cliente', 'atender_persona', 'motivo', 'falta_informacion', 'resumen', 'no_contactar'],
+  required: ['respuesta', 'temperatura', 'temperatura_motivo', 'etapa', 'objecion', 'valor_venta', 'nombre_cliente', 'atender_persona', 'motivo', 'falta_informacion', 'resumen', 'no_contactar', 'agendar', 'servicio_cita', 'agendar_desde', 'cobrar_valor', 'cobrar_descripcion'],
   properties: {
     respuesta: { type: 'string', description: 'Mensaje que se envía al cliente' },
     temperatura: { type: 'string', enum: ['', 'frio', 'tibio', 'caliente'] },
@@ -56,6 +63,11 @@ const ESQUEMA = {
     falta_informacion: { type: 'string', description: 'Dato del negocio que no tienes y que el dueño debe darte, en una frase; vacío si no falta nada' },
     resumen: { type: 'string', description: 'Resumen de una frase para el negocio' },
     no_contactar: { type: 'boolean', description: 'true si pide que no le escriban más' },
+    agendar: { type: 'boolean', description: 'true para enviarle ya los horarios libres como botones (solo si la agenda está activa)' },
+    servicio_cita: { type: 'string', description: 'Servicio de la cita; vacío si no se agenda' },
+    agendar_desde: { type: 'string', description: 'Día desde el que quiere la cita, AAAA-MM-DD; vacío si no dijo' },
+    cobrar_valor: { type: 'number', description: 'Valor en pesos del enlace de pago a enviar ahora (solo si los pagos están activos y el cliente confirmó su pedido); 0 si no' },
+    cobrar_descripcion: { type: 'string', description: 'Qué se cobra, en pocas palabras; vacío si no' },
   },
 } as const;
 
@@ -80,6 +92,7 @@ Cómo tratarlo: caliente → cierra de una con lo concreto; tibio → conversa y
 export type Salida = {
   respuesta: string; temperatura: '' | 'frio' | 'tibio' | 'caliente'; temperatura_motivo: string; etapa: string; objecion: string;
   valor_venta: number; nombre_cliente: string; atender_persona: boolean; motivo: string; falta_informacion: string; resumen: string; no_contactar: boolean;
+  agendar: boolean; servicio_cita: string; agendar_desde: string; cobrar_valor: number; cobrar_descripcion: string;
 };
 
 export type Turno = { rol: 'cliente' | 'agente'; texto: string; hora?: string };

@@ -5,7 +5,7 @@ import { PLANES, type Plan } from '@/lib/planes';
 
 const SECCIONES = [
   ['', 'Tablero'], ['conversaciones', 'CRM y chats'], ['conocimiento', 'Lo que sabe el agente'],
-  ['formulario', 'Formulario'], ['whatsapp', 'WhatsApp'], ['pruebas', 'Pruebas'], ['soporte', 'Soporte'],
+  ['formulario', 'Formulario'], ['whatsapp', 'WhatsApp'], ['integraciones', 'Integraciones'], ['embudo', 'Embudo'], ['campanas', 'Remarketing'], ['equipo', 'Equipo'], ['pagos', 'Mi plan'], ['pruebas', 'Pruebas'], ['soporte', 'Soporte'], ['ayuda', 'Ayuda'],
 ];
 
 export default async function LayoutNegocio({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {

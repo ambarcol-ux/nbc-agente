@@ -88,3 +88,12 @@ export async function completarRegistro(code: string, wabaId: string, phoneNumbe
   const tel = await graph(`${phoneNumberId}?fields=display_phone_number,verified_name`, token, undefined, 'GET');
   return { token, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
 }
+
+/** Lista desplegable (hasta 10 opciones), para horarios. */
+export async function enviarLista(c: Canal, a: string, texto: string, boton: string, filas: { id: string; titulo: string }[]) {
+  const j = await graph(`${c.phoneNumberId}/messages`, c.token, {
+    messaging_product: 'whatsapp', to: a, type: 'interactive',
+    interactive: { type: 'list', body: { text: texto }, action: { button: boton.slice(0, 20), sections: [{ title: 'Opciones', rows: filas.slice(0, 10).map((f) => ({ id: f.id, title: f.titulo.slice(0, 24) })) }] } },
+  });
+  return j.messages?.[0]?.id as string | undefined;
+}

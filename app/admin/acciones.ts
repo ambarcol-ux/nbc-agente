@@ -1,4 +1,5 @@
 'use server';
+import { invitarUsuario } from '@/lib/invitar';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { admin, sesion, usuario } from '@/lib/supabase';
@@ -20,13 +21,7 @@ export async function crearNegocio(f: FormData) {
   await sb.from('formularios').insert({ negocio_id: n.id, datos: { nombre: String(f.get('nombre')) } });
   const correo = String(f.get('correo') ?? '').trim();
   if (correo) {
-    const origen = process.env.NEXT_PUBLIC_SITIO_URL ?? '';
-    const inv = await sb.auth.admin.inviteUserByEmail(correo, { redirectTo: `${origen}/auth/callback` });
-    let userId = inv.data.user?.id;
-    if (!userId) { // ya tenía cuenta
-      const { data } = await sb.auth.admin.listUsers({ perPage: 1000 });
-      userId = data.users.find((u) => u.email?.toLowerCase() === correo.toLowerCase())?.id;
-    }
+    const userId = await invitarUsuario(correo);
     if (userId) await sb.from('miembros').insert({ user_id: userId, negocio_id: n.id, rol: 'dueno' });
   }
   await sb.from('alertas').insert({ negocio_id: n.id, tipo: 'cliente_nuevo', detalle: `Cliente nuevo: ${f.get('nombre')} (${f.get('plan')}). Formulario enviado a ${correo || 'sin correo'}.` });

@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 import { firmaValida } from '@/lib/whatsapp';
-import { procesarCambio } from '@/lib/procesar';
+import { procesarCambio, procesarMeta } from '@/lib/procesar';
 
 // Verificación del webhook en Meta
 export async function GET(req: Request) {
@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   if (!firmaValida(cuerpo, req.headers.get('x-hub-signature-256'))) return new Response('Firma inválida', { status: 401 });
   const datos = JSON.parse(cuerpo);
   after(async () => {
+    // Un solo webhook para la app de Meta: WhatsApp, Messenger (object 'page') e Instagram
+    if (datos.object === 'page' || datos.object === 'instagram') {
+      for (const e of datos.entry ?? []) await procesarMeta(datos.object, e).catch((err) => console.error('[webhook meta]', err));
+      return;
+    }
     for (const e of datos.entry ?? []) for (const c of e.changes ?? []) {
       if (c.field === 'messages') await procesarCambio(c.value).catch((err) => console.error('[webhook]', err));
     }

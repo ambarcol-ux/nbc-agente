@@ -21,6 +21,14 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 | Reporte cada 15 días por WhatsApp, monitoreo de agentes caídos y seguimiento a 24 h, 3 días y 7 días | `app/api/cron/*`, `vercel.json` |
 | Medición de consumo: conversaciones, tokens, costo en USD y voz | tabla `consumo`, `lib/consumo-ia.ts` |
 | Lectura de pauta de Meta, solo lectura, para el plan Crece | `lib/pauta.ts` |
+| Instagram y Messenger con el mismo agente (Vende y Crece): un solo webhook para WhatsApp, `page` e `instagram` | `lib/canales.ts`, `lib/procesar.ts`, `components/ConectarRedes.tsx`, `app/api/meta/conectar` |
+| Agenda de citas con Google Calendar: el agente ofrece solo horarios libres en botones y crea el evento | `lib/agenda.ts`, `app/api/google/*`, `app/panel/[id]/integraciones` |
+| Enlace de pago dentro del chat (Wompi, Bold o Mercado Pago, con las llaves del negocio). Al confirmarse el pago queda la venta y se avisa | `lib/pagos.ts`, `lib/cobros.ts`, `app/api/pagos/[pasarela]` |
+| Embudo de ventas por etapa y remarketing con plantillas aprobadas, solo a quien autorizó lo comercial | `app/panel/[id]/embudo`, `app/panel/[id]/campanas`, `lib/campanas.ts` |
+| Equipo del negocio con el límite de usuarios de cada plan; cada chat tomado queda a cargo de esa persona | `app/panel/[id]/equipo` |
+| Cobro de NBC a sus clientes: implementación, mensualidad y conversaciones extra con enlace de pago; pausa a los 15 días sin pagar y reactivación al pagar | `lib/facturacion.ts`, `app/api/cron/facturas`, `app/panel/[id]/pagos` |
+| Finanzas de la alianza: reparto 60/40 y 50/50, fondo de pauta, cartera y referidos al ERP (20 % + 15 %) | `lib/finanzas.ts`, `app/admin/finanzas` |
+| Soporte de primer nivel con IA (crea el ticket si hace falta una persona) y centro de ayuda con videos | `lib/soporte.ts`, `components/AsistenteSoporte.tsx`, `app/panel/[id]/ayuda`, `app/admin/ayuda` |
 
 ## Lo que se tomó del ERP Ámbar
 
@@ -31,18 +39,19 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 - Resolver juntas las preguntas pendientes que piden lo mismo (`lib/ia-faltantes.ts`).
 - La autorización de datos separada: tratamiento obligatorio y comercial opcional, sin preseleccionar, con baja en cualquier momento (`lib/data-authorization.ts`).
 
-## Pendiente para Vende y Crece
+## Supuestos para revisar con NBC
 
-- Instagram y Messenger.
-- La agenda de citas con Google Calendar.
-- El enlace de pago dentro del chat (Wompi, Bold o Mercado Pago).
-- El cobro recurrente automático.
-- Videos guía y centro de ayuda.
+- El fondo de pauta (10 % por defecto, se cambia en la tabla `agencias`) sale de la mensualidad después de los costos y antes del 50/50.
+- En Crece, la reunión de arranque ($150.000) sale de la implementación para NBC y el resto va 60/40.
+- El seguimiento automático y el remarketing van solo por WhatsApp: Instagram y Messenger no permiten escribir pasadas 24 horas.
+- Bold: el aviso de pago se cruza por el id del enlace. Conviene probarlo en el modo de pruebas de Bold antes de salir.
+- Para atender el soporte por WhatsApp con el mismo agente, se puede crear un "negocio" de NBC con su número de soporte y cargarle como conocimiento la guía del panel.
 
 ## Puesta en marcha
 
 1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden.
 2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
-3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Crear las plantillas de alerta, reporte y seguimiento.
-4. Copiar `.env.example` a las variables de Vercel y publicar.
-5. Pruebas: `npm test`. Tipos: `npm run typecheck`.
+3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Para Instagram y Messenger, el mismo webhook suscrito a los objetos `page` e `instagram` (messages, messaging_postbacks, messaging_referrals), con los permisos pages_messaging e instagram_manage_messages. Crear las plantillas de alerta, reporte y seguimiento.
+4. Crear el cliente OAuth de Google (Calendar API) con la dirección `https://DOMINIO/api/google/callback`.
+5. Copiar `.env.example` a las variables de Vercel y publicar.
+6. Pruebas: `npm test`. Tipos: `npm run typecheck`.
