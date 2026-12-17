@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { DEMO } from './lib/demo';
 
 // Refresca la sesión y manda a /entrar a quien no ha iniciado sesión.
 export async function proxy(req: NextRequest) {
+  if (DEMO) return NextResponse.next(); // modo demo: sin inicio de sesión
   let res = NextResponse.next({ request: req });
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {

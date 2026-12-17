@@ -1,5 +1,9 @@
 // Canales de mensajería: WhatsApp (Cloud API) e Instagram / Messenger (Messenger Platform).
 import * as wa from './whatsapp';
+import { DEMO } from './demo';
+
+// En modo demo no se envía nada: se simula el envío
+const simulado = (tipo: TipoCanal): Canal => ({ tipo, texto: async () => `demo-${Date.now()}`, botones: async () => `demo-${Date.now()}`, plantilla: async () => `demo-${Date.now()}` });
 
 export type TipoCanal = 'whatsapp' | 'instagram' | 'messenger';
 export type Boton = { id: string; titulo: string };
@@ -15,6 +19,7 @@ export interface Canal {
 }
 
 export function canalWhatsapp(phoneNumberId: string, token: string): Canal {
+  if (DEMO) return simulado('whatsapp');
   const c = { phoneNumberId, token };
   return {
     tipo: 'whatsapp',
@@ -27,6 +32,7 @@ export function canalWhatsapp(phoneNumberId: string, token: string): Canal {
 }
 
 export function canalMeta(tipo: 'instagram' | 'messenger', pageToken: string): Canal {
+  if (DEMO) return simulado(tipo);
   const enviar = async (a: string, message: object) => {
     const r = await fetch(`${wa.GRAPH()}/me/messages`, { method: 'POST', headers: { Authorization: `Bearer ${pageToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ recipient: { id: a }, messaging_type: 'RESPONSE', message }) });

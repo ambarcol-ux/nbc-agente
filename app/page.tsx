@@ -1,3 +1,4 @@
+import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import Autodiagnostico from '@/components/Autodiagnostico';
 import { PLANES, INDICADORES, conIva, pesos, type Plan } from '@/lib/planes';
@@ -25,6 +26,7 @@ export default function Inicio() {
           <nav className="flex items-center gap-4 text-sm">
             <a href="#planes" className="hidden text-suave sm:inline">Planes</a>
             <a href="#diagnostico" className="hidden text-suave sm:inline">¿Qué plan necesito?</a>
+            {DEMO && <Link href="/panel" className="boton boton-oro py-1.5">Ver la demo</Link>}
             <Link href="/entrar" className="boton boton-linea py-1.5">Entrar</Link>
           </nav>
         </div>

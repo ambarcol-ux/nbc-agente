@@ -1,16 +1,23 @@
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { DEMO, clienteDemo } from './demo';
 
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!;
 
 /** Cliente con permisos totales. Solo en el servidor (webhooks, cron, procesos). */
-export function admin() {
+export function admin(): ReturnType<typeof adminReal> {
+  return DEMO ? clienteDemo() : adminReal();
+}
+function adminReal() {
   return createClient(url(), process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 }
 
 /** Cliente del usuario que inició sesión (respeta RLS). */
-export async function usuario() {
+export async function usuario(): Promise<Awaited<ReturnType<typeof usuarioReal>>> {
+  return DEMO ? clienteDemo() : usuarioReal();
+}
+async function usuarioReal() {
   const store = await cookies();
   return createServerClient(url(), process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
