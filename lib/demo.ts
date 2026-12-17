@@ -175,8 +175,13 @@ class Consulta implements PromiseLike<{ data: any; error: any; count: number | n
   }
 }
 
-export function clienteDemo(): any {
-  const usuario = { id: YO, email: USUARIOS[YO] };
+/** En la demo se entra como dueño de La Fogata (cliente) o como administrador de NBC. */
+export const DUENO_DEMO = 'd9000000-0000-4000-8000-000000000002';
+export const NEGOCIO_DEMO = N1;
+
+export function clienteDemo(rol: 'cliente' | 'admin' = 'cliente'): any {
+  const id = rol === 'admin' ? YO : DUENO_DEMO;
+  const usuario = { id, email: USUARIOS[id] };
   return {
     from: (tabla: string) => new Consulta(tabla),
     storage: { from: () => ({ upload: async () => ({ data: {}, error: null }) }) },

@@ -19,7 +19,7 @@ export default async function LayoutNegocio({ children, params }: { children: Re
   const estilo = ag ? ({ '--oro': ag.color_primario, '--oro-claro': ag.color_secundario } as React.CSSProperties) : undefined;
   return (
     <div style={estilo} className="min-h-screen">
-      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo con datos de ejemplo: nada se envía a WhatsApp ni a Meta.</div>}
+      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo: así ve el panel el dueño del negocio. Nada se envía a WhatsApp ni a Meta. <Link prefetch={false} href="/demo/admin" className="underline">Ver como administrador de NBC</Link></div>}
       <header className="border-b border-borde">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-3">
           {ag?.logo_url ? <img src={ag.logo_url} alt={ag.nombre} className="h-8" /> : <span className="font-serif text-xl">{ag?.nombre ?? 'Panel'}</span>}

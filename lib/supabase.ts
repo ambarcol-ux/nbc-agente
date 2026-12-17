@@ -15,7 +15,8 @@ function adminReal() {
 
 /** Cliente del usuario que inició sesión (respeta RLS). */
 export async function usuario(): Promise<Awaited<ReturnType<typeof usuarioReal>>> {
-  return DEMO ? clienteDemo() : usuarioReal();
+  if (DEMO) return clienteDemo((await cookies()).get('demo_rol')?.value === 'admin' ? 'admin' : 'cliente');
+  return usuarioReal();
 }
 async function usuarioReal() {
   const store = await cookies();

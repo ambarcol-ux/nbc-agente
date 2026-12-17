@@ -8,7 +8,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   if (!s?.esAdmin) redirect('/panel');
   return (
     <div>
-      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo con datos de ejemplo: nada se envía a WhatsApp ni a Meta.</div>}
+      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo: administración de NBC (solo la ve NBC). <Link prefetch={false} href="/demo/cliente" className="underline">Ver como cliente</Link></div>}
       <header className="border-b border-borde">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-3 text-sm">
           <span className="font-serif text-xl">Administración</span>
