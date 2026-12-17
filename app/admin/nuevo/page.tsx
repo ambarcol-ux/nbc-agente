@@ -1,0 +1,17 @@
+import { crearNegocio } from '../acciones';
+import { PLANES } from '@/lib/planes';
+import { SECTORES } from '@/lib/formulario';
+
+export default function Nuevo() {
+  return (
+    <form action={crearNegocio} className="tarjeta max-w-lg space-y-4 p-6">
+      <h1 className="text-3xl">Cliente nuevo</h1>
+      <p className="text-sm text-suave">Al crearlo, al dueño le llega por correo el acceso a su panel con el formulario guiado y el video para conectar WhatsApp.</p>
+      <label className="block"><span className="etiqueta">Nombre del negocio</span><input name="nombre" required className="campo mt-1" /></label>
+      <label className="block"><span className="etiqueta">Plan</span><select name="plan" className="campo mt-1">{Object.entries(PLANES).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>
+      <label className="block"><span className="etiqueta">Sector</span><select name="sector" className="campo mt-1">{SECTORES.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
+      <label className="block"><span className="etiqueta">Correo del dueño</span><input name="correo" type="email" className="campo mt-1" /></label>
+      <button className="boton boton-oro">Crear y enviar acceso</button>
+    </form>
+  );
+}

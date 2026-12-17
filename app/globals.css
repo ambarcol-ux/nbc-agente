@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
+/* Marca blanca: los colores se pueden cambiar por agencia */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --fondo: #0e0c0a;
+  --tarjeta: #171411;
+  --borde: #2b2620;
+  --texto: #efe9df;
+  --suave: #a39a8c;
+  --oro: #c2a476;
+  --oro-claro: #e3cfa9;
+  --crema: #f6f1e7;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-fondo: var(--fondo);
+  --color-tarjeta: var(--tarjeta);
+  --color-borde: var(--borde);
+  --color-texto: var(--texto);
+  --color-suave: var(--suave);
+  --color-oro: var(--oro);
+  --color-oro-claro: var(--oro-claro);
+  --color-crema: var(--crema);
+  --font-serif: var(--font-titulos);
+  --font-sans: var(--font-cuerpo);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+body { background: var(--fondo); color: var(--texto); font-family: var(--font-cuerpo), system-ui, sans-serif; }
+h1, h2, h3 { font-family: var(--font-titulos), Georgia, serif; font-weight: 500; letter-spacing: -0.01em; }
+.tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 1rem; }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: 999px; padding: .6rem 1.2rem; font-size: .95rem; transition: opacity .15s; }
+.boton:hover { opacity: .88; }
+.boton-oro { background: var(--oro); color: #1a1510; }
+.boton-linea { border: 1px solid var(--oro-claro); color: var(--texto); }
+.campo { width: 100%; background: #0f0d0b; border: 1px solid var(--borde); border-radius: .6rem; padding: .6rem .8rem; color: var(--texto); }
+.campo:focus { outline: 1px solid var(--oro); }
+.etiqueta { font-size: .8rem; color: var(--suave); }
+.chip { display: inline-block; border-radius: 999px; padding: .15rem .6rem; font-size: .75rem; background: #241f19; color: var(--oro-claro); }

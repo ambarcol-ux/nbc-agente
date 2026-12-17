@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Plataforma de agente de ventas por WhatsApp (marca NBC)
 
-## Getting Started
+Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrenado en neuroventas, con su CRM, su tablero y la implementación guiada. Está separada del ERP Ámbar y reutiliza lo que ya funciona allí.
 
-First, run the development server:
+## Qué hace
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+| Pieza | Dónde |
+|---|---|
+| Página pública con los planes Responde, Vende y Crece, los costos aparte, el autodiagnóstico, el soporte y el tablero | `app/page.tsx` |
+| Panel del cliente: tablero, CRM y chats, lo que sabe el agente, formulario, WhatsApp, pruebas y soporte | `app/panel/[id]` |
+| Panel de NBC: clientes, consumo y costo por cliente, instrucciones de neuroventas con versiones, plantillas por sector, soporte con tiempos y marca blanca | `app/admin` |
+| Formulario de implementación de 10 pasos: ejemplos por sector, guarda solo el avance y avisa lo que falta | `lib/formulario.ts`, `components/Formulario.tsx` |
+| Conexión oficial con un botón (Embedded Signup de Meta), con opción de seguir usando la app de WhatsApp Business (coexistencia) | `components/ConectarWhatsapp.tsx`, `app/api/whatsapp/conectar` |
+| Webhook de WhatsApp: CRM, autorización Ley 1581 (tratamiento obligatoria y comercial opcional), notas de voz, respuesta del agente, alertas y paso a una persona | `app/api/whatsapp/webhook`, `lib/procesar.ts` |
+| Agente: metodología de NBC + guion del sector + formulario + catálogo + preguntas aprobadas, en una sola llamada con salida estructurada | `lib/agente.ts` |
+| Base de conocimiento: PDF, foto, CSV, enlace o texto. Lo convierte en preguntas para revisar | `app/api/conocimiento` |
+| 20 preguntas de prueba antes de activar | `app/api/pruebas` |
+| Lo que el agente no supo: el dueño lo contesta una vez y quedan resueltas las parecidas | `app/api/sin-respuesta` |
+| Notas de voz con ElevenLabs (voz a texto y texto a voz), con los minutos de cada plan | `lib/voz.ts` |
+| Indicadores por plan (4, 8 y 12) | `lib/indicadores.ts` |
+| Reporte cada 15 días por WhatsApp, monitoreo de agentes caídos y seguimiento a 24 h, 3 días y 7 días | `app/api/cron/*`, `vercel.json` |
+| Medición de consumo: conversaciones, tokens, costo en USD y voz | tabla `consumo`, `lib/consumo-ia.ts` |
+| Lectura de pauta de Meta, solo lectura, para el plan Crece | `lib/pauta.ts` |
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Lo que se tomó del ERP Ámbar
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Las reglas del agente que funcionaron con clientes reales: primera respuesta corta y sin enlaces, no volver a saludar, disculpa si hubo demora, máximo 4 frases y un emoji, no decir que es una IA salvo que se lo pregunten, y la definición de cliente frío, tibio y caliente (`lib/whatsapp-ai.ts` del ERP).
+- La respuesta en una sola llamada con salida estructurada (respuesta, temperatura, atender persona, falta información), con caché de 1 hora y esfuerzo bajo, en Claude Haiku 5.5.
+- El cálculo de costo por llamada (`lib/ai-usage.ts`).
+- La alerta cuando la cuenta de Claude se queda sin crédito (`lib/ai-credit-alert.ts`).
+- Resolver juntas las preguntas pendientes que piden lo mismo (`lib/ia-faltantes.ts`).
+- La autorización de datos separada: tratamiento obligatorio y comercial opcional, sin preseleccionar, con baja en cualquier momento (`lib/data-authorization.ts`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pendiente para Vende y Crece
 
-## Learn More
+- Instagram y Messenger.
+- La agenda de citas con Google Calendar.
+- El enlace de pago dentro del chat (Wompi, Bold o Mercado Pago).
+- El cobro recurrente automático.
+- Videos guía y centro de ayuda.
 
-To learn more about Next.js, take a look at the following resources:
+## Puesta en marcha
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden.
+2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
+3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Crear las plantillas de alerta, reporte y seguimiento.
+4. Copiar `.env.example` a las variables de Vercel y publicar.
+5. Pruebas: `npm test`. Tipos: `npm run typecheck`.

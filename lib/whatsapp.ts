@@ -1,0 +1,90 @@
+// WhatsApp Cloud API oficial de Meta.
+import crypto from 'node:crypto';
+
+export const GRAPH = () => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v26.0'}`;
+
+export type Canal = { phoneNumberId: string; token: string };
+
+async function graph(path: string, token: string, body?: unknown, method = 'POST') {
+  const r = await fetch(`${GRAPH()}/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Meta ${r.status}: ${JSON.stringify(j?.error ?? j)}`);
+  return j;
+}
+
+export async function enviarTexto(c: Canal, a: string, texto: string) {
+  const j = await graph(`${c.phoneNumberId}/messages`, c.token, {
+    messaging_product: 'whatsapp', recipient_type: 'individual', to: a, type: 'text', text: { body: texto, preview_url: true },
+  });
+  return j.messages?.[0]?.id as string | undefined;
+}
+
+export async function enviarBotones(c: Canal, a: string, texto: string, botones: { id: string; titulo: string }[]) {
+  const j = await graph(`${c.phoneNumberId}/messages`, c.token, {
+    messaging_product: 'whatsapp', to: a, type: 'interactive',
+    interactive: { type: 'button', body: { text: texto }, action: { buttons: botones.slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.titulo.slice(0, 20) } })) } },
+  });
+  return j.messages?.[0]?.id as string | undefined;
+}
+
+export async function enviarPlantilla(c: Canal, a: string, nombre: string, variables: string[], idioma = 'es_CO') {
+  const j = await graph(`${c.phoneNumberId}/messages`, c.token, {
+    messaging_product: 'whatsapp', to: a, type: 'template',
+    template: { name: nombre, language: { code: idioma }, components: variables.length ? [{ type: 'body', parameters: variables.map((t) => ({ type: 'text', text: t })) }] : [] },
+  });
+  return j.messages?.[0]?.id as string | undefined;
+}
+
+/** Sube un audio (ogg/opus o mp3) y lo envía como nota de voz. */
+export async function enviarAudio(c: Canal, a: string, audio: ArrayBuffer, mime = 'audio/mpeg') {
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', mime);
+  form.append('file', new Blob([audio], { type: mime }), mime.includes('ogg') ? 'voz.ogg' : 'voz.mp3');
+  const r = await fetch(`${GRAPH()}/${c.phoneNumberId}/media`, { method: 'POST', headers: { Authorization: `Bearer ${c.token}` }, body: form });
+  const up = await r.json();
+  if (!r.ok) throw new Error(`Meta media ${r.status}: ${JSON.stringify(up?.error)}`);
+  const j = await graph(`${c.phoneNumberId}/messages`, c.token, { messaging_product: 'whatsapp', to: a, type: 'audio', audio: { id: up.id } });
+  return j.messages?.[0]?.id as string | undefined;
+}
+
+export async function marcarLeido(c: Canal, messageId: string) {
+  await graph(`${c.phoneNumberId}/messages`, c.token, { messaging_product: 'whatsapp', status: 'read', message_id: messageId }).catch(() => null);
+}
+
+/** Descarga un archivo recibido (nota de voz, imagen, documento). */
+export async function descargarMedia(token: string, mediaId: string) {
+  const info = await graph(mediaId, token, undefined, 'GET');
+  const r = await fetch(info.url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`No se pudo descargar el archivo (${r.status})`);
+  return { datos: await r.arrayBuffer(), mime: info.mime_type as string };
+}
+
+/** Verifica la firma X-Hub-Signature-256 del webhook. */
+export function firmaValida(cuerpo: string, firma: string | null) {
+  const secreto = process.env.META_APP_SECRET;
+  if (!secreto || !firma) return false;
+  const esperada = 'sha256=' + crypto.createHmac('sha256', secreto).update(cuerpo).digest('hex');
+  const a = Buffer.from(esperada), b = Buffer.from(firma);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** Registro integrado (Embedded Signup): cambia el código por el token del negocio y deja el número listo. */
+export async function completarRegistro(code: string, wabaId: string, phoneNumberId: string, coexistencia: boolean) {
+  const q = new URLSearchParams({ client_id: process.env.NEXT_PUBLIC_META_APP_ID!, client_secret: process.env.META_APP_SECRET!, code });
+  const r = await fetch(`${GRAPH()}/oauth/access_token?${q}`);
+  const tok = await r.json();
+  if (!r.ok || !tok.access_token) throw new Error(`No se pudo obtener el token: ${JSON.stringify(tok?.error ?? tok)}`);
+  const token = tok.access_token as string;
+  await graph(`${wabaId}/subscribed_apps`, token);
+  // Con coexistencia el número sigue en la app de WhatsApp Business y no se registra con PIN.
+  if (!coexistencia) {
+    await graph(`${phoneNumberId}/register`, token, { messaging_product: 'whatsapp', pin: process.env.META_REGISTRO_PIN || '000000' });
+  }
+  const tel = await graph(`${phoneNumberId}?fields=display_phone_number,verified_name`, token, undefined, 'GET');
+  return { token, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
+}
