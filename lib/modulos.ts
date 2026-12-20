@@ -4,6 +4,7 @@ import type { Plan } from './planes.ts';
 import { PLANES } from './planes.ts';
 
 export type Modulo =
+  | 'pos' | 'asistencia'
   | 'remarketing' | 'pauta' | 'pagos' | 'alertas'
   | 'inventario' | 'agenda' | 'contratos' | 'caja' | 'facturacion' | 'personas'
   | 'gerencial' | 'marketing' | 'proveedores' | 'aliados' | 'produccion';
@@ -17,6 +18,8 @@ export type InfoModulo = {
 };
 
 export const MODULOS: Record<Modulo, InfoModulo> = {
+  pos: { nombre: 'Punto de venta', incluye: 'Caja táctil por sede con pagos mixtos y devuelta, recibo, turnos de caja con cuadre, anulaciones con motivo y descuento automático del inventario', mensual: 75000, implementacion: 190000, grupo: 'Ventas', ruta: 'pos', icono: 'pos' },
+  asistencia: { nombre: 'Asistencia y horas extra', incluye: 'Marcación de entrada y salida con QR por sede y ubicación, horarios y turnos, llegadas tarde, horas extra con aprobación, recargos nocturnos y dominicales, y paso a la nómina', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'asistencia', icono: 'reloj' },
   remarketing: { nombre: 'Remarketing', incluye: 'Mensajes de seguimiento a clientes que no compraron (24 horas, 3 días, 7 días) y campañas por etapa con plantillas aprobadas', mensual: 75000, implementacion: 190000, grupo: 'Ventas', ruta: 'campanas', icono: 'campanas' },
   pauta: { nombre: 'Origen por anuncio y pauta', incluye: 'Qué anuncio trajo cada chat y resultados de la pauta en Meta: costo por cliente, costo por venta y retorno', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'pauta', icono: 'grafica' },
   pagos: { nombre: 'Enlace de pago', incluye: 'Cobro por Wompi, Bold o Mercado Pago dentro del chat', mensual: 50000, implementacion: 190000, grupo: 'Ventas', ruta: 'integraciones', icono: 'dinero' },
@@ -26,7 +29,7 @@ export const MODULOS: Record<Modulo, InfoModulo> = {
   contratos: { nombre: 'Contratos y firma', incluye: 'Contratos con firma digital y PDF, abonos, cláusulas editables e historial', mensual: 75000, implementacion: 290000, grupo: 'Operación', ruta: 'contratos', icono: 'contrato' },
   caja: { nombre: 'Caja y finanzas', incluye: 'Cierres de caja, bancos y conciliación, cuentas por cobrar, gastos, depósitos y estado de resultados', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'caja', icono: 'finanzas' },
   facturacion: { nombre: 'Facturación electrónica (Siigo)', incluye: 'Factura, recibos, anticipos, nota crédito y documento soporte. El negocio paga su licencia de Siigo', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'facturacion', icono: 'factura' },
-  personas: { nombre: 'Personas', incluye: 'Asistencia, nómina, contratos laborales, vacaciones e incapacidades', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'personas', icono: 'equipo' },
+  personas: { nombre: 'Personas', incluye: 'Nómina, contratos laborales, vacaciones, incapacidades y asistencia básica con PIN', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'personas', icono: 'equipo' },
   gerencial: { nombre: 'Tablero gerencial', incluye: 'Tablero en tiempo real, embudo por sede, metas y semáforo por sede', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'gerencial', icono: 'tablero' },
   marketing: { nombre: 'Marketing con IA', incluye: 'Contenido para redes, correos y promociones, e informe de anuncios. El consumo de IA se cobra aparte, al costo más 30 %', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'marketing', icono: 'neuro' },
   proveedores: { nombre: 'Proveedores y compras', incluye: 'Gestión de proveedores, portal del proveedor, pagos y compras de inventario', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'proveedores', icono: 'camion' },

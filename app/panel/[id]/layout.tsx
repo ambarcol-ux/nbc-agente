@@ -8,6 +8,8 @@ import BarraSuperior from '@/components/BarraSuperior';
 import { MODULOS, type InfoModulo, type Modulo } from '@/lib/modulos';
 import { modulosNegocio } from '@/lib/api';
 
+// Módulos agregados después (punto de venta y asistencia); el menú los ordena por grupo
+const NUEVOS: Modulo[] = ['pos', 'asistencia'];
 const ANTES: ItemMenu[] = [
   { ruta: '', nombre: 'Tablero', icono: 'tablero', grupo: 'Ventas' },
   { ruta: 'conversaciones', nombre: 'CRM y chats', icono: 'chats', grupo: 'Ventas' },
@@ -32,7 +34,7 @@ const GRUPO: Record<InfoModulo['grupo'], string> = { Ventas: 'Ventas', Operació
 
 function menuDe(modulos: Set<Modulo>): ItemMenu[] {
   const items = [...ANTES];
-  const mods = DE_MODULOS.filter((m) => modulos.has(m)).map((m) => ({ ruta: MODULOS[m].ruta, nombre: MODULOS[m].nombre.replace(/ \(.*\)$/, '').replace(' y disponibilidad', ''), icono: MODULOS[m].icono, grupo: GRUPO[MODULOS[m].grupo] }));
+  const mods = [...DE_MODULOS, ...NUEVOS].filter((m) => modulos.has(m)).map((m) => ({ ruta: MODULOS[m].ruta, nombre: MODULOS[m].nombre.replace(/ \(.*\)$/, '').replace(' y disponibilidad', '').replace(' y horas extra', ''), icono: MODULOS[m].icono, grupo: GRUPO[MODULOS[m].grupo] }));
   // Agrupados para que cada título salga una sola vez
   for (const g of ['Ventas', 'Operación', 'Administración', 'Crecimiento']) items.push(...mods.filter((x) => x.grupo === g));
   return [...items, ...DESPUES];

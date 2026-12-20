@@ -44,6 +44,8 @@ Cómo funciona por dentro:
 
 | Módulo | Qué hace | Dónde |
 |---|---|---|
+| Punto de venta | Caja táctil por sede: categorías y búsqueda, cuadros grandes, descuento, pago en uno o varios medios con devuelta, recibo, turno de caja con base y cuadre, anulación con motivo. Descuenta el inventario de la sede y cada venta entra a Caja | `app/panel/[id]/pos`, `lib/pos.ts`, `lib/venta.ts`, `components/Terminal.tsx` |
+| Asistencia y horas extra | QR por sede (`/marcar/[codigo]`) con documento, PIN y ubicación (radio de la sede), horarios semanales y turnos partidos o nocturnos, cambios puntuales, llegadas tarde, ausencias, jornadas por revisar y correcciones con motivo, horas extra detectadas con aprobación total o parcial, recargos nocturnos y dominicales con las fechas de la Ley 2466, reporte en CSV y paso a la nómina de Personas | `app/panel/[id]/asistencia`, `app/marcar/[codigo]`, `app/api/marcar`, `lib/asistencia.ts`, `lib/marcacion.ts`, `lib/festivos.ts` |
 | Remarketing | Seguimiento a 24 h, 3 y 7 días y campañas por etapa | `app/panel/[id]/campanas`, `app/api/cron/seguimiento` |
 | Origen por anuncio y pauta | De qué anuncio llegó cada cliente y lectura de Meta Ads | `app/panel/[id]/pauta`, `lib/pauta.ts` |
 | Enlace de pago | Wompi, Bold o Mercado Pago dentro del chat | `lib/cobros.ts` |
@@ -62,6 +64,8 @@ Cómo funciona por dentro:
 
 Los módulos conversan entre sí cuando están los dos: un abono de contrato, una compra pagada o una nómina pagada entran a caja; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
 
+Punto de venta y Asistencia también conversan con los demás: cada venta entra a Caja y descuenta el Inventario de la sede, y las extras aprobadas y los recargos de Asistencia pasan a la nómina de Personas. Sus tablas están en la migración `0006_pos_asistencia.sql`.
+
 ## Lo que se tomó del ERP Ámbar
 
 - Las reglas del agente que funcionaron con clientes reales: primera respuesta corta y sin enlaces, no volver a saludar, disculpa si hubo demora, máximo 4 frases y un emoji, no decir que es una IA salvo que se lo pregunten, y la definición de cliente frío, tibio y caliente (`lib/whatsapp-ai.ts` del ERP).
@@ -74,6 +78,9 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 ## Supuestos para revisar con NBC
 
+- Punto de venta ($75.000/mes + $190.000 de implementación) y Asistencia y horas extra ($50.000/mes + $190.000): precios propuestos dentro del rango de $50.000 a $75.000 por módulo; falta que Andrés los confirme.
+- Asistencia: la idea de estos dos módulos viene del repositorio Nexora (github.com/Shadow7099/nexora-), que no tiene licencia. Sin licencia no se puede copiar su código, así que se escribieron desde cero con la misma funcionalidad. Lo que no se trajo: passkeys (huella o Face ID) y aprobación de celulares nuevos; aquí un celular distinto deja la marcación por revisar. El PIN se guarda como texto, igual que en Personas: conviene pasarlo a hash antes de salir.
+- Recargos y extras con fecha de vigencia (`lib/asistencia.ts`): nocturna desde las 7 p. m. desde el 25/12/2025, dominical 80 % / 90 % (1/7/2026) / 100 % (1/7/2027), jornada máxima 42 h desde el 15/7/2026. Conviene que el contador del negocio los revise.
 - El fondo de pauta (10 % por defecto, se cambia en la tabla `agencias`) sale de la mensualidad después de los costos y antes del 50/50.
 - Implementación de los dos planes: 60/40. Mensualidad del plan: costos primero, fondo de pauta y 50/50.
 - Reparto de los módulos: por ahora cada módulo sigue la misma regla de la mensualidad (su costo técnico primero y luego 50/50). Falta acordarlo con NBC (`repartoModulo` en `lib/finanzas.ts`).
