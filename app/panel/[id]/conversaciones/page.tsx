@@ -36,6 +36,8 @@ export default async function Conversaciones({ params, searchParams }: { params:
   if (e) q = q.eq('etapa', e);
   const { data: todos } = await q;
   const contactos = (todos ?? []).filter((k) => !busca || `${k.nombre ?? ''} ${k.wa_id}`.toLowerCase().includes(busca.toLowerCase()));
+  const { data: negIa } = await sb.from('negocios').select('ia_modo').eq('id', id).maybeSingle();
+  const iaModo = (negIa?.ia_modo ?? 'automatico') as string;
   const sel = c ? (await sb.from('contactos').select('*').eq('id', c).eq('negocio_id', id).single()).data : null;
   const [{ data: msgs }, { data: ventas }] = sel
     ? await Promise.all([
@@ -95,8 +97,8 @@ export default async function Conversaciones({ params, searchParams }: { params:
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {sel.en_humano
-                    ? <Accion url="/api/conversacion" cuerpo={{ negocio_id: id, contacto_id: sel.id, accion: 'devolver' }} clase="boton boton-linea text-sm">Devolver al agente</Accion>
-                    : <Accion url="/api/conversacion" cuerpo={{ negocio_id: id, contacto_id: sel.id, accion: 'tomar' }} clase="boton boton-linea text-sm">Tomar la conversación</Accion>}
+                    ? <Accion url="/api/conversacion" cuerpo={{ negocio_id: id, contacto_id: sel.id, accion: 'devolver' }} clase="boton boton-linea text-sm !border-amber-300 !bg-amber-50 !text-amber-800"><span className="punto bg-tibio" />IA pausada · Reanudar</Accion>
+                    : <Accion url="/api/conversacion" cuerpo={{ negocio_id: id, contacto_id: sel.id, accion: 'tomar' }} clase="boton boton-linea text-sm !border-emerald-300 !bg-emerald-50 !text-emerald-800"><span className="punto bg-exito" />IA activa · Pausar</Accion>}
                   <Accion url="/api/conversacion" cuerpo={{ negocio_id: id, contacto_id: sel.id, accion: 'venta', valor: Number(sel.valor_venta ?? 0) }} clase="boton boton-primario text-sm">Marcar venta</Accion>
                 </div>
               </div>
@@ -131,7 +133,8 @@ export default async function Conversaciones({ params, searchParams }: { params:
                     </div>
                   ))}
                 </div>
-                <div className="border-t border-borde p-3"><Responder negocioId={id} contactoId={sel.id} /></div>
+                <div className="border-t border-borde p-3"><p className="mb-2 text-xs text-suave">{iaModo === 'apagado' ? 'La IA está apagada en todo el negocio.' : sel.en_humano ? 'La IA no contesta sola en este chat: deja sugerencias y tú decides.' : iaModo === 'sugerir' ? 'Modo solo sugerencias: la IA prepara la respuesta y tú la envías.' : 'La IA contesta sola en este chat. Si escribes tú, se pausa.'}</p>
+                  <Responder negocioId={id} contactoId={sel.id} sugerencia={iaModo === 'apagado' ? null : sel.ia_sugerencia} iaDisponible={iaModo !== 'apagado'} /></div>
               </>
             )}
           </>

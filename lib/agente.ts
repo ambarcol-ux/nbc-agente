@@ -7,6 +7,8 @@ import { textoFormulario } from './formulario';
 import { modulosDe, type Modulo } from './modulos';
 import { textoInventario } from './inventario';
 import type { Plan } from './planes';
+import { admin } from './supabase';
+import { claudeDe, MODELOS } from './claude';
 
 let cliente: Anthropic | null = null;
 const claude = new Proxy({} as Anthropic, { get: (_, k) => Reflect.get((cliente ??= new Anthropic()), k) });
@@ -14,13 +16,16 @@ const claude = new Proxy({} as Anthropic, { get: (_, k) => Reflect.get((cliente 
 export const MODELO_CHAT = process.env.AGENTE_MODELO || 'claude-haiku-5-5';
 export const MODELO_PESADO = process.env.AGENTE_MODELO_PESADO || 'claude-opus-5-5';
 
-export type Contexto = { sistema: string; negocio: { id: string; nombre: string; agente_nombre: string; plan: string }; agenda: boolean; pagos: boolean };
+export type Contexto = { sistema: string; negocio: { id: string; nombre: string; agente_nombre: string; plan: string }; agenda: boolean; pagos: boolean;
+  /** Cliente de Claude del negocio (clave propia o la de NBC) y el modelo elegido */
+  cliente: Anthropic; modelo: string; clavePropia: boolean };
 
 /** Arma el contexto fijo del agente. Va primero y en caché porque casi nunca cambia. */
 export async function contextoAgente(sb: SupabaseClient, negocioId: string, modulos?: Set<Modulo>): Promise<Contexto> {
-  const { data: n } = await sb.from('negocios').select('id, nombre, sector, plan, agente_nombre, agencia_id, humano_nombre, horario_humano').eq('id', negocioId).single();
+  const { data: n } = await sb.from('negocios').select('id, nombre, sector, plan, agente_nombre, agencia_id, humano_nombre, horario_humano, ia_modelo, ia_instrucciones').eq('id', negocioId).single();
   // Lo que el plan permite y el negocio conectó (columnas privadas: se leen con permisos de servidor)
-  const { data: priv } = await sb.from('negocios').select('google_refresh_token, pasarela, pasarela_llave').eq('id', negocioId).maybeSingle();
+  const { data: priv } = await admin().from('negocios').select('google_refresh_token, pasarela, pasarela_llave').eq('id', negocioId).maybeSingle();
+  const ia = await claudeDe(admin(), negocioId);
   if (!n) throw new Error('Negocio no encontrado');
   if (!modulos) { const { data: f } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', negocioId); modulos = modulosDe(n.plan as Plan, f ?? []); }
   // La agenda funciona con la agenda interna o con Google Calendar; los pagos necesitan la pasarela conectada
@@ -48,12 +53,14 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string, modu
     servicios?.length ? '## Servicios que se agendan\n' + servicios.map((x) => `- ${x.nombre}: ${x.duracion_min} min${x.precio ? `, $${Number(x.precio).toLocaleString('es-CO')}` : ''}${x.primera_visita ? ' (primera visita o valoración)' : ''}`).join('\n') : '',
     aliados?.length ? '## Códigos de aliados\nSi el cliente escribe uno de estos códigos, aplícale su descuento sobre los precios: ' + aliados.map((a) => `${a.codigo} (${a.descuento_pct} %)`).join(', ') + '. No digas los códigos si no los menciona.' : '',
     faq?.length ? '## Preguntas frecuentes aprobadas\n' + faq.map((f) => `P: ${f.pregunta}\nR: ${f.respuesta}`).join('\n\n') : '',
+    n.ia_instrucciones ? `## Reglas propias del negocio (respétalas siempre)\n${n.ia_instrucciones}` : '',
     n.humano_nombre ? `Cuando haga falta una persona, es ${n.humano_nombre}${n.horario_humano ? ` (horario ${n.horario_humano})` : ''}: dile al cliente que le escribe enseguida.` : '',
   ];
   partes.push(`## Capacidades activas
 - Agenda: ${agenda ? 'sí. Cuando el cliente quiera una cita, pon agendar=true y servicio_cita: le llegan los horarios libres como botones para tocar uno. En tu respuesta dile que le envías los horarios; no escribas horas tú.' : 'no. Si quiere cita, toma sus datos y marca atender_persona.'}
 - Pagos: ${pagos ? 'sí. Cuando el cliente confirme qué compra y el valor total esté claro según los precios del negocio, pon cobrar_valor y cobrar_descripcion: el enlace de pago llega justo después de tu mensaje. No escribas tú el enlace.' : 'no. Da los medios de pago del formulario.'}`);
-  return { sistema: partes.filter(Boolean).join('\n\n'), negocio: { id: n.id, nombre: n.nombre, agente_nombre: n.agente_nombre, plan: n.plan }, agenda, pagos };
+  return { sistema: partes.filter(Boolean).join('\n\n'), negocio: { id: n.id, nombre: n.nombre, agente_nombre: n.agente_nombre, plan: n.plan }, agenda, pagos,
+    cliente: ia.cliente, clavePropia: ia.propia, modelo: n.ia_modelo === 'avanzado' ? MODELOS.avanzado : MODELOS.rapido };
 }
 
 // Respuesta en una sola llamada con salida estructurada (mismo patrón que la IA de WhatsApp del ERP Ámbar).
@@ -113,19 +120,19 @@ export async function responder(ctx: Contexto, historial: Turno[]) {
   const ahora = new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' });
   let max = 2000;
   for (let intento = 0; intento < 2; intento++) {
-    const r = await claude.messages.create({
-      model: MODELO_CHAT, max_tokens: max,
+    const r = await ctx.cliente.messages.create({
+      model: ctx.modelo, max_tokens: max,
       system: [{ type: 'text', text: `${ctx.sistema}\n\n${REGLAS_FIJAS}`, cache_control: { type: 'ephemeral', ttl: '1h' } }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA as unknown as Record<string, unknown> } },
       messages: [{ role: 'user', content: `Hora actual: ${ahora}\n<conversacion>\n${chat}\n</conversacion>\nResponde el último mensaje del cliente.` }],
     });
     if (r.stop_reason === 'max_tokens' && intento === 0) { max = 6000; continue; }
-    if (r.stop_reason === 'refusal') return { salida: null, uso: r.usage, modelo: MODELO_CHAT };
+    if (r.stop_reason === 'refusal') return { salida: null, uso: r.usage, modelo: ctx.modelo };
     const t = r.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
-    try { return { salida: JSON.parse(t?.text ?? '') as Salida, uso: r.usage, modelo: MODELO_CHAT }; }
-    catch { return { salida: null, uso: r.usage, modelo: MODELO_CHAT }; }
+    try { return { salida: JSON.parse(t?.text ?? '') as Salida, uso: r.usage, modelo: ctx.modelo }; }
+    catch { return { salida: null, uso: r.usage, modelo: ctx.modelo }; }
   }
-  return { salida: null, uso: null, modelo: MODELO_CHAT };
+  return { salida: null, uso: null, modelo: ctx.modelo };
 }
 
 /** Cuando el dueño contesta una pregunta, encuentra las pendientes que piden lo mismo (del ERP: lib/ia-faltantes.ts). */
@@ -182,4 +189,36 @@ export async function resumenReporte(negocio: string, indicadores: Record<string
     messages: [{ role: 'user', content: `Escribe para el dueño de ${negocio} un resumen de 3 frases, cálido y concreto, de sus resultados de los últimos 15 días, con una recomendación práctica. Sin emojis de más ni tecnicismos. Indicadores: ${JSON.stringify(indicadores)}` }],
   });
   return r.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('\n').trim();
+}
+
+/** Chat para enseñarle a la IA: responde al dueño y, si le contó algo nuevo del negocio, lo deja listo para guardar. */
+export async function ensenar(ctx: Contexto, chat: { rol: 'dueno' | 'ia'; texto: string }[]) {
+  const historial = chat.map((t) => `${t.rol === 'dueno' ? 'Dueño' : 'IA'}: ${t.texto}`).join('\n');
+  const r = await ctx.cliente.messages.create({
+    model: ctx.modelo, max_tokens: 1500,
+    system: [{ type: 'text', text: `${ctx.sistema}\n\n## Ahora hablas con el dueño del negocio, no con un cliente
+Te está enseñando o revisando lo que sabes. Responde corto y claro. Si te pregunta algo, contesta con lo que sabes y di si no lo sabes.
+Si te cuenta un dato nuevo o corrige uno (precio, horario, política, producto, cómo vender), pon guardar=true con un título corto y el contenido redactado como lo usarías con un cliente. Si solo conversa, guardar=false.`, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['respuesta', 'guardar', 'titulo', 'contenido'],
+      properties: { respuesta: { type: 'string' }, guardar: { type: 'boolean' }, titulo: { type: 'string' }, contenido: { type: 'string' } } } } },
+    messages: [{ role: 'user', content: `<chat>\n${historial}\n</chat>\nResponde el último mensaje del dueño.` }],
+  });
+  const t = r.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
+  const salida = r.stop_reason === 'refusal' ? null : (JSON.parse(t?.text ?? 'null') as { respuesta: string; guardar: boolean; titulo: string; contenido: string } | null);
+  return { salida, uso: r.usage, modelo: ctx.modelo };
+}
+
+/** Aprende de las respuestas que dio una persona del negocio: propone preguntas frecuentes nuevas (quedan para aprobar). */
+export async function aprenderDeChats(ctx: Contexto, conversaciones: string) {
+  const r = await ctx.cliente.messages.create({
+    model: ctx.modelo, max_tokens: 3000,
+    system: [{ type: 'text', text: `${ctx.sistema}\n\n## Tarea
+Lee conversaciones donde una persona del negocio respondió a clientes. Saca solo los datos del negocio que esa persona dio y que tú NO tienes en tu información (precios, horarios, políticas, disponibilidad, respuestas a objeciones). Nada de datos personales de los clientes. Si no hay nada nuevo, devuelve la lista vacía.`, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['aprendido'],
+      properties: { aprendido: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['pregunta', 'respuesta'], properties: { pregunta: { type: 'string' }, respuesta: { type: 'string' } } } } } } } },
+    messages: [{ role: 'user', content: `<conversaciones>\n${conversaciones}\n</conversaciones>` }],
+  });
+  const t = r.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
+  const lista = r.stop_reason === 'refusal' ? [] : ((JSON.parse(t?.text ?? '{"aprendido":[]}') as { aprendido: { pregunta: string; respuesta: string }[] }).aprendido ?? []);
+  return { lista: lista.slice(0, 10), uso: r.usage, modelo: ctx.modelo };
 }

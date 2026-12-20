@@ -96,3 +96,18 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 7. Pruebas: `npm test`. Tipos: `npm run typecheck`.
 
 Sin Supabase configurado la app arranca en modo demo, con La Fogata en Crece y casi todos los módulos activos para ver el sistema completo.
+
+## Inteligencia artificial (control como en el ERP)
+
+Panel del negocio → **Inteligencia artificial**:
+
+- **Respuesta de la IA**: automática, solo sugerencias (la IA prepara y el equipo envía) o apagada.
+- **Por chat**: "IA activa · Pausar" / "IA pausada · Reanudar". Si una persona escribe, la IA se pausa en ese chat; puede volver sola después de N horas sin que el equipo escriba.
+- **Sugerencias**: en cada chat pausado la IA deja la respuesta propuesta; botones "Usar sugerencia" y "Sugerir con IA".
+- **Modelo**: rápido (Haiku) o avanzado (Sonnet).
+- **Reglas propias** del negocio, que se suman a la metodología de NBC.
+- **Clave de Anthropic propia**: se prueba antes de guardar, queda cifrada con `IA_CLAVES_SECRETO` y solo se muestran los últimos 4 caracteres. Sin clave, usa la de NBC. Si la cuenta se queda sin saldo, avisa al dueño (máximo cada 6 horas).
+- **Enseñarle a la IA**: chat donde el dueño le cuenta datos nuevos; lo nuevo queda en el conocimiento.
+- **Aprende sola cada día** (`/api/cron/aprender`, 8:00 UTC): lee los chats que atendió el equipo y propone preguntas frecuentes para aprobar.
+
+**Columnas secretas de `negocios`**: los usuarios del panel no pueden leer tokens ni claves (se concede columna por columna). Toda migración que agregue columnas a `negocios` debe terminar con `select public.nbc_permisos_negocios();`.
