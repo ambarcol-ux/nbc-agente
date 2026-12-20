@@ -2,7 +2,8 @@ import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { guardia, sedesDe } from '@/lib/guardia';
-import { CONTRATO_LABORAL, horasAsistencia, liquidar, type Empleado, type Novedad } from '@/lib/nomina';
+import { CONTRATO_LABORAL, TIPOS_HORAS, horasAsistencia, liquidar, type Empleado, type Novedad } from '@/lib/nomina';
+import { marcar as marcarJornada } from '@/lib/marcacion';
 import { registrarEnCaja } from '@/lib/caja';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
@@ -11,7 +12,7 @@ import Imprimir from '@/components/Imprimir';
 const ruta = (id: string) => `/panel/${id}/personas`;
 const hoy = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
 const CONTRATOS: Record<string, string> = { indefinido: 'Término indefinido', fijo: 'Término fijo', obra: 'Obra o labor', aprendizaje: 'Aprendizaje', prestacion: 'Prestación de servicios' };
-const NOVEDADES: Record<string, string> = { vacaciones: 'Vacaciones (días)', incapacidad: 'Incapacidad (días)', licencia_remunerada: 'Licencia remunerada (días)', licencia_no_remunerada: 'Licencia no remunerada (días)', hora_extra: 'Horas extra diurnas', recargo_nocturno: 'Horas con recargo nocturno', bonificacion: 'Bonificación ($)', descuento: 'Descuento ($)' };
+const NOVEDADES: Record<string, string> = { vacaciones: 'Vacaciones (días)', incapacidad: 'Incapacidad (días)', licencia_remunerada: 'Licencia remunerada (días)', licencia_no_remunerada: 'Licencia no remunerada (días)', hora_extra: 'Horas extra diurnas', hora_extra_nocturna: 'Horas extra nocturnas', hora_extra_dominical: 'Horas extra dominicales diurnas', hora_extra_nocturna_dominical: 'Horas extra dominicales nocturnas', recargo_nocturno: 'Horas con recargo nocturno', recargo_dominical: 'Horas con recargo dominical o festivo', bonificacion: 'Bonificación ($)', descuento: 'Descuento ($)' };
 
 /** Periodo: quincena 1 (1-15), quincena 2 (16-fin) o mes completo. */
 function periodo(p: string) {
@@ -41,9 +42,7 @@ async function marcar(negocioId: string, f: FormData) {
   if (!p) return;
   const { data: e } = await p.sb.from('empleados').select('id, pin').eq('id', String(f.get('empleado_id'))).eq('negocio_id', negocioId).single();
   if (!e || (e.pin && e.pin !== String(f.get('pin') || ''))) throw new Error('PIN incorrecto');
-  const { data: abierta } = await p.sb.from('asistencias').select('id').eq('empleado_id', e.id).is('salida', null).order('entrada', { ascending: false }).limit(1).maybeSingle();
-  if (abierta) await p.sb.from('asistencias').update({ salida: new Date().toISOString() }).eq('id', abierta.id);
-  else await p.sb.from('asistencias').insert({ negocio_id: negocioId, empleado_id: e.id });
+  await marcarJornada(p.sb, { negocioId, empleadoId: e.id, sedeId: null, origen: 'panel' });
   revalidatePath(ruta(negocioId));
 }
 
@@ -53,7 +52,7 @@ async function novedad(negocioId: string, f: FormData) {
   if (!p) return;
   const tipo = String(f.get('tipo')), cantidad = Number(f.get('cantidad')) || 0;
   if (!NOVEDADES[tipo] || cantidad <= 0) return;
-  const enHoras = ['hora_extra', 'recargo_nocturno'].includes(tipo), enPesos = ['bonificacion', 'descuento'].includes(tipo);
+  const enHoras = TIPOS_HORAS.includes(tipo), enPesos = ['bonificacion', 'descuento'].includes(tipo);
   await p.sb.from('novedades_nomina').insert({ negocio_id: negocioId, empleado_id: String(f.get('empleado_id')), tipo, desde: String(f.get('desde') || hoy()), hasta: String(f.get('hasta') || '') || null,
     dias: !enHoras && !enPesos ? cantidad : null, horas: enHoras ? cantidad : null, valor: enPesos ? cantidad : null, nota: String(f.get('nota') || '') || null });
   revalidatePath(ruta(negocioId));
@@ -66,7 +65,7 @@ async function guardarNomina(negocioId: string, per: string, pagar: boolean) {
   const pr = periodo(per);
   const [{ data: emps }, { data: novs }] = await Promise.all([
     p.sb.from('empleados').select('id, nombre, salario, tipo_contrato').eq('negocio_id', negocioId).eq('activo', true),
-    p.sb.from('novedades_nomina').select('empleado_id, tipo, dias, horas, valor').eq('negocio_id', negocioId).gte('desde', pr.inicio).lte('desde', pr.fin),
+    p.sb.from('novedades_nomina').select('empleado_id, tipo, desde, dias, horas, valor').eq('negocio_id', negocioId).gte('desde', pr.inicio).lte('desde', pr.fin),
   ]);
   const detalle = (emps ?? []).map((e) => liquidar(e as Empleado, (novs ?? []) as Novedad[], pr.dias));
   const total = detalle.reduce((s, l) => s + l.neto, 0);
@@ -84,7 +83,7 @@ const PEST = [['', 'Equipo'], ['asistencia', 'Asistencia'], ['novedades', 'Vacac
 export default async function Personas({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; p?: string; contrato?: string }> }) {
   const { id } = await params;
   const q = await searchParams;
-  const { sb, activo, negocio } = await guardia(id, 'personas');
+  const { sb, activo, negocio, modulos } = await guardia(id, 'personas');
   if (!activo) return <SinModulo negocioId={id} modulo="personas" />;
   const v = q.v ?? '';
   const [sedes, { data: emps }] = await Promise.all([sedesDe(sb, id), sb.from('empleados').select('*').eq('negocio_id', id).order('activo', { ascending: false }).order('nombre')]);
@@ -118,7 +117,9 @@ export default async function Personas({ params, searchParams }: { params: Promi
         </section>
         <details className="tarjeta p-5" open={!empleados.length}><summary className="cursor-pointer text-xl">Persona nueva</summary><FormEmpleado /></details>
       </>)}
-      {v === 'asistencia' && await Asistencia()}
+      {v === 'asistencia' && (modulos.has('asistencia')
+        ? <p className="tarjeta p-5 text-sm">La asistencia se lleva en el módulo <Link href={`/panel/${id}/asistencia`} className="underline">Asistencia y horas extra</Link>: QR por sede, horarios, llegadas tarde y horas extra con aprobación que pasan solas a la nómina.</p>
+        : await Asistencia())}
       {v === 'novedades' && await Novedades()}
       {v === 'nomina' && await Nomina()}
     </div>
@@ -181,7 +182,7 @@ export default async function Personas({ params, searchParams }: { params: Promi
     const pr = periodo(q.p ?? '');
     const per = `${pr.mes}-${pr.q}`;
     const [{ data: novs }, { data: guardada }] = await Promise.all([
-      sb.from('novedades_nomina').select('empleado_id, tipo, dias, horas, valor').eq('negocio_id', id).gte('desde', pr.inicio).lte('desde', pr.fin),
+      sb.from('novedades_nomina').select('empleado_id, tipo, desde, dias, horas, valor').eq('negocio_id', id).gte('desde', pr.inicio).lte('desde', pr.fin),
       sb.from('nominas').select('*').eq('negocio_id', id).eq('inicio', pr.inicio).eq('fin', pr.fin).maybeSingle(),
     ]);
     const lineas = guardada?.estado === 'pagada' ? (guardada.detalle as ReturnType<typeof liquidar>[]) : activos.map((e) => liquidar(e as Empleado, (novs ?? []) as Novedad[], pr.dias));

@@ -2,6 +2,7 @@
 // para poder ver el panel, los chats, las conexiones y la administración. Nada sale a WhatsApp ni a Meta.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { mensualidad } from './modulos.ts';
+import { analizarJornada, fechaLocal, sumarDias, turnosDe, type Horario } from './asistencia.ts';
 
 export const DEMO = !process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.DEMO === '1';
 
@@ -173,6 +174,66 @@ function datos(): Record<string, Fila[]> {
   ];
   t.referidos = [{ id: uid(), agencia_id: AG, empresa: 'Distribuidora del Llano SAS', contacto: 'Gerente comercial', estado: 'en_negociacion', implementacion: 12000000, mensualidad: 1500000, pct_implementacion: 20, pct_mensualidad: 15, notas: null, created_at: hace(10 * 1440) }];
   t.reportes = []; t.invitaciones = [];
+
+  // ===== Punto de venta y asistencia (La Fogata) =====
+  t.negocio_modulos.push(...['pos', 'asistencia'].map((m) => ({ negocio_id: N1, modulo: m, activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(20 * 1440) })));
+  Object.assign(t.sedes[0], { lat: 4.1498, lng: -73.6353, radio_m: 80, codigo_marcacion: 'demoqrcentro01' });
+  Object.assign(t.sedes[1], { lat: 4.1352, lng: -73.6290, radio_m: 80, codigo_marcacion: 'demoqrbarzal01' });
+  t.sedes[2].codigo_marcacion = 'demoqrbella001'; t.sedes[3].codigo_marcacion = 'demoqraurora01';
+  [['Jugo natural', 'BE-01', 6500, 30], ['Gaseosa 400 ml', 'BE-02', 4000, 48], ['Cerveza nacional', 'BE-03', 5500, 60], ['Postre de natas', 'PO-01', 9000, 0]].forEach(([nombre, sku, precio, und], i) => {
+    const pid = prod(20 + i);
+    t.productos.push({ id: pid, negocio_id: N1, nombre, sku, categoria: String(sku).startsWith('BE') ? 'Bebidas' : 'Postres', descripcion: null, modo: 'venta', precio, costo: Math.round(Number(precio) * 0.4), stock_minimo: 5, foto_url: null, publico: true, activo: true, created_at: hace(30 * 1440) });
+    if (und) t.existencias.push({ producto_id: pid, sede_id: S1, negocio_id: N1, cantidad: und, en_mantenimiento: 0 });
+  });
+  const TU = 'd8500000-0000-4000-8000-000000000001';
+  t.pos_turnos = [{ id: TU, negocio_id: N1, sede_id: S1, base: 100000, abierto_por: DUENO, abierto_at: hace(5 * 60), cerrado_at: null, esperado: null, contado: null, diferencia: null, nota: null, created_at: hace(5 * 60) },
+    { id: uid(), negocio_id: N1, sede_id: S1, base: 100000, abierto_por: DUENO, abierto_at: hace(29 * 60), cerrado_at: hace(19 * 60), cerrado_por: DUENO, esperado: 612000, contado: 610000, diferencia: -2000, nota: 'Faltó sencillo', created_at: hace(29 * 60) }];
+  t.pos_ventas = [
+    [[1, 2], [21, 2]], [[2, 1], [22, 2]], [[3, 1], [23, 4]], [[20, 3]],
+  ].map((lin, k) => {
+    const items = lin.map(([i, cantidad]) => { const p = t.productos.find((x) => x.id === prod(i))!; return { producto_id: p.id, nombre: p.nombre, precio: p.precio, cantidad }; });
+    const total = items.reduce((a, i) => a + i.precio * i.cantidad, 0);
+    const pagos = k === 1 ? [{ metodo: 'nequi', valor: total }] : k === 2 ? [{ metodo: 'tarjeta', valor: 60000 }, { metodo: 'efectivo', valor: total - 60000 }] : [{ metodo: 'efectivo', valor: Math.ceil(total / 50000) * 50000 }];
+    const recibido = pagos.reduce((a, p) => a + p.valor, 0);
+    const aplicado = pagos.map((p) => (p.metodo === 'efectivo' ? { ...p, valor: p.valor - (recibido - total) } : p));
+    return { id: `d8600000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`, negocio_id: N1, sede_id: S1, turno_id: TU, numero: k + 1, items, subtotal: total, descuento: 0, total, pagos, aplicado, recibido, cambio: recibido - total,
+      cliente_nombre: k === 0 ? 'Mesa 4' : null, cliente_documento: null, contacto_id: null, vendedor_id: DUENO, estado: k === 3 ? 'anulada' : 'pagada', motivo_anulacion: k === 3 ? 'El cliente cambió el pedido' : null, anulada_at: k === 3 ? hace(30) : null, created_at: hace(240 - k * 50) };
+  });
+  t.empleados[0].documento = '1121876543'; t.empleados[1].documento = '1121334455';
+  const E3 = 'd8200000-0000-4000-8000-000000000003';
+  t.empleados.push({ id: E3, negocio_id: N1, sede_id: S1, nombre: 'Diana Cárdenas', documento: '1121998877', cargo: 'Cocinera', telefono: '573007778899', correo: null, salario: 2100000, tipo_contrato: 'indefinido', inicio: '2025-09-01', fin: null, activo: true, pin: '4321', created_at: hace(60 * 1440) });
+  t.asistencia_config = [{ negocio_id: N1, tolerancia_min: 10, minimo_extra_min: 15, max_jornada_h: 16, exigir_ubicacion: true, max_precision_m: 100, updated_at: hace(20 * 1440) }];
+  const hor: [string, number[], string, string][] = [[E1, [1, 2, 3, 4, 5], '08:00', '16:00'], [E2, [2, 3, 4, 5, 6, 0], '13:00', '21:00'], [E3, [1, 2, 3, 4, 5, 6], '10:00', '18:00']];
+  t.horarios = hor.flatMap(([e, dias, inicio, fin]) => dias.map((d) => ({ id: uid(), negocio_id: N1, empleado_id: e, dia_semana: d, inicio, fin, created_at: hace(30 * 1440) })));
+  t.horario_excepciones = [{ id: uid(), negocio_id: N1, empleado_id: E3, fecha: dia(2), inicio: null, fin: null, nota: 'Cita médica', created_at: hace(600) }];
+  t.asistencias = []; t.horas_extra = []; t.intentos_marcacion = [];
+  const hoyL = fechaLocal(Date.now());
+  for (let d = -12; d <= 0; d++) for (const [e, , ,] of hor) {
+    const f = sumarDias(hoyL, d), hs = t.horarios.filter((h) => h.empleado_id === e) as Horario[], tur = turnosDe(hs, [], f);
+    if (!tur.length) continue;
+    const k = (Math.abs(d) * 7 + e.charCodeAt(e.length - 1)) % 9;
+    if (k === 8 && d < 0) continue; // una ausencia de vez en cuando
+    const entrada = tur[0][0] + (k - 3) * 4 * 60e3; // llega entre 12 min antes y 20 min tarde
+    const salida = tur[0][1] + (k % 3 === 0 ? 75 : k % 4 === 0 ? 40 : 5) * 60e3;
+    const sedeE = t.empleados.find((x) => x.id === e)!.sede_id;
+    const aid = uid();
+    if (d === 0) {
+      if (entrada < Date.now()) t.asistencias.push({ id: aid, negocio_id: N1, empleado_id: e, entrada: new Date(entrada).toISOString(), salida: null, sede_id: sedeE, origen: 'qr', estado: 'ok', tarde_min: Math.max(0, Math.round((entrada - tur[0][0]) / 60e3) > 10 ? Math.round((entrada - tur[0][0]) / 60e3) : 0), distancia_entrada_m: 22, created_at: new Date(entrada).toISOString() });
+      continue;
+    }
+    const a = analizarJornada(entrada, salida, hs, [], { minimoExtra: 15, tolerancia: 10 });
+    t.asistencias.push({ id: aid, negocio_id: N1, empleado_id: e, entrada: new Date(entrada).toISOString(), salida: new Date(salida).toISOString(), sede_id: sedeE, sede_salida_id: sedeE, origen: 'qr',
+      estado: k === 5 && d === -2 ? 'revisar' : 'ok', motivo_revision: k === 5 && d === -2 ? 'Al borde del área de la sede (96 m)' : null, distancia_entrada_m: 10 + k * 7, distancia_salida_m: 15 + k * 5,
+      programado_min: a.programado_min, trabajado_min: a.trabajado_min, tarde_min: a.tarde_min, recargo_nocturno_min: a.recargo_nocturno_min, dominical_min: a.dominical_min, en_nomina: false, created_at: new Date(entrada).toISOString() });
+    if (a.extra_total_min > 0) {
+      const decidida = d < -3;
+      t.horas_extra.push({ id: uid(), negocio_id: N1, empleado_id: e, asistencia_id: aid, fecha: f, detectadas_min: a.extra_total_min, diurna_min: a.extra_diurna_min, nocturna_min: a.extra_nocturna_min, diurna_dom_min: a.extra_diurna_dom_min, nocturna_dom_min: a.extra_nocturna_dom_min,
+        aprobadas_min: decidida ? a.extra_total_min : null, aprobado: decidida ? { extra_diurna_min: a.extra_diurna_min, extra_nocturna_min: a.extra_nocturna_min, extra_diurna_dom_min: a.extra_diurna_dom_min, extra_nocturna_dom_min: a.extra_nocturna_dom_min } : null,
+        estado: decidida ? 'aprobada' : 'pendiente', decidido_por: decidida ? DUENO : null, decidido_at: decidida ? hace(-d * 1440 - 600) : null, nota: null, en_nomina: false, created_at: new Date(salida).toISOString() });
+    }
+  }
+  t.intentos_marcacion = [{ id: uid(), negocio_id: N1, sede_id: S2, empleado_id: E2, motivo: 'ubicacion', detalle: 'Estás a 640 m de la sede; debes estar a menos de 80 m', distancia_m: 640, created_at: hace(26 * 60 + 5) },
+    { id: uid(), negocio_id: N1, sede_id: S1, empleado_id: E1, motivo: 'pin', detalle: 'PIN incorrecto', distancia_m: null, created_at: hace(3 * 1440) }];
   return t;
 }
 

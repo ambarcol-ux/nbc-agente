@@ -1,11 +1,14 @@
 // Personas: liquidación de nómina de referencia para Colombia. Valores 2027 por defecto, ajustables por variables de entorno.
 // La nómina electrónica ante la DIAN se emite desde el software contable del negocio (por ejemplo, Siigo).
+import { factorHora } from './asistencia.ts';
 export const SMLMV = Number(process.env.NOMINA_SMLMV ?? 1927746);          // salario mínimo 2027
 export const AUXILIO = Number(process.env.NOMINA_AUXILIO ?? 294254);        // auxilio de transporte 2027
 export const HORAS_MES = Number(process.env.NOMINA_HORAS_MES ?? 180);       // jornada de 42 horas semanales (Ley 2101)
 
 export type Empleado = { id: string; nombre: string; salario: number | string; tipo_contrato: string };
-export type Novedad = { empleado_id: string; tipo: string; dias?: number | string | null; horas?: number | string | null; valor?: number | string | null };
+export type Novedad = { empleado_id: string; tipo: string; desde?: string | null; dias?: number | string | null; horas?: number | string | null; valor?: number | string | null };
+/** Novedades en horas: extras y recargos (el factor sale de lib/asistencia.ts, con su fecha de vigencia). */
+export const TIPOS_HORAS = ['hora_extra', 'hora_extra_nocturna', 'hora_extra_dominical', 'hora_extra_nocturna_dominical', 'recargo_nocturno', 'recargo_dominical'];
 export type Linea = { empleado_id: string; nombre: string; dias: number; basico: number; auxilio: number; extras: number; incapacidad: number; vacaciones: number; bonificaciones: number; devengado: number; salud: number; pension: number; solidaridad: number; descuentos: number; deducciones: number; neto: number };
 
 const r = (x: number) => Math.round(x);
@@ -15,14 +18,14 @@ export function liquidar(e: Empleado, novedades: Novedad[], diasPeriodo = 30): L
   const salario = Number(e.salario), dia = salario / 30, hora = salario / HORAS_MES;
   const mias = novedades.filter((n) => n.empleado_id === e.id);
   const dias = (t: string) => mias.filter((n) => n.tipo === t).reduce((s, n) => s + Number(n.dias ?? 0), 0);
-  const horas = (t: string) => mias.filter((n) => n.tipo === t).reduce((s, n) => s + Number(n.horas ?? 0), 0);
   const valor = (t: string) => mias.filter((n) => n.tipo === t).reduce((s, n) => s + Number(n.valor ?? 0), 0);
   const dInc = dias('incapacidad'), dVac = dias('vacaciones'), dLic = dias('licencia_remunerada'), dNo = dias('licencia_no_remunerada');
   const trabajados = Math.max(0, diasPeriodo - dInc - dVac - dNo);
   const contratista = e.tipo_contrato === 'prestacion', aprendiz = e.tipo_contrato === 'aprendizaje';
   void dLic; // las licencias remuneradas cuentan como días trabajados
   const basico = r(dia * trabajados);
-  const extras = contratista ? 0 : r(horas('hora_extra') * hora * 1.25 + horas('recargo_nocturno') * hora * 0.35);
+  const hoyF = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const extras = contratista ? 0 : r(mias.filter((n) => TIPOS_HORAS.includes(n.tipo)).reduce((t, n) => t + Number(n.horas ?? 0) * hora * factorHora(n.tipo, n.desde ?? hoyF), 0));
   // Incapacidad: se reconoce el 66,67 % del día, sin bajar del mínimo diario
   const incapacidad = contratista ? 0 : r(dInc * Math.max(dia * 0.6667, SMLMV / 30));
   const vacaciones = contratista ? 0 : r(dVac * dia);

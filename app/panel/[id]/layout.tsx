@@ -15,6 +15,8 @@ const ANTES: ItemMenu[] = [
 ];
 // Módulos en el orden del menú (solo aparecen los activos)
 const DE_MODULOS: Modulo[] = ['remarketing', 'pauta', 'inventario', 'agenda', 'contratos', 'produccion', 'caja', 'facturacion', 'personas', 'proveedores', 'gerencial', 'marketing', 'aliados'];
+// Módulos agregados después (punto de venta y asistencia); el menú los ordena por grupo
+const NUEVOS: Modulo[] = ['pos', 'asistencia'];
 const DESPUES: ItemMenu[] = [
   { ruta: 'conocimiento', nombre: 'Lo que sabe el agente', icono: 'saber', grupo: 'Agente' },
   { ruta: 'formulario', nombre: 'Formulario', icono: 'formulario', grupo: 'Agente' },
@@ -32,7 +34,7 @@ const GRUPO: Record<InfoModulo['grupo'], string> = { Ventas: 'Ventas', Operació
 
 function menuDe(modulos: Set<Modulo>): ItemMenu[] {
   const items = [...ANTES];
-  const mods = DE_MODULOS.filter((m) => modulos.has(m)).map((m) => ({ ruta: MODULOS[m].ruta, nombre: MODULOS[m].nombre.replace(/ \(.*\)$/, '').replace(' y disponibilidad', ''), icono: MODULOS[m].icono, grupo: GRUPO[MODULOS[m].grupo] }));
+  const mods = [...DE_MODULOS, ...NUEVOS].filter((m) => modulos.has(m)).map((m) => ({ ruta: MODULOS[m].ruta, nombre: MODULOS[m].nombre.replace(/ \(.*\)$/, '').replace(' y disponibilidad', '').replace(' y horas extra', ''), icono: MODULOS[m].icono, grupo: GRUPO[MODULOS[m].grupo] }));
   // Agrupados para que cada título salga una sola vez
   for (const g of ['Ventas', 'Operación', 'Administración', 'Crecimiento']) items.push(...mods.filter((x) => x.grupo === g));
   return [...items, ...DESPUES];

@@ -44,6 +44,8 @@ Cómo funciona por dentro:
 
 | Módulo | Qué hace | Dónde |
 |---|---|---|
+| Punto de venta | Caja táctil por sede: categorías y búsqueda, cuadros grandes, descuento, pago en uno o varios medios con devuelta, recibo, turno de caja con base y cuadre, anulación con motivo. Descuenta el inventario de la sede y cada venta entra a Caja | `app/panel/[id]/pos`, `lib/pos.ts`, `lib/venta.ts`, `components/Terminal.tsx` |
+| Asistencia y horas extra | QR por sede (`/marcar/[codigo]`) con documento, PIN y ubicación (radio de la sede), horarios semanales y turnos partidos o nocturnos, cambios puntuales, llegadas tarde, ausencias, jornadas por revisar y correcciones con motivo, horas extra detectadas con aprobación total o parcial, recargos nocturnos y dominicales con las fechas de la Ley 2466, reporte en CSV y paso a la nómina de Personas | `app/panel/[id]/asistencia`, `app/marcar/[codigo]`, `app/api/marcar`, `lib/asistencia.ts`, `lib/marcacion.ts`, `lib/festivos.ts` |
 | Remarketing | Seguimiento a 24 h, 3 y 7 días y campañas por etapa | `app/panel/[id]/campanas`, `app/api/cron/seguimiento` |
 | Origen por anuncio y pauta | De qué anuncio llegó cada cliente y lectura de Meta Ads | `app/panel/[id]/pauta`, `lib/pauta.ts` |
 | Enlace de pago | Wompi, Bold o Mercado Pago dentro del chat | `lib/cobros.ts` |
@@ -60,7 +62,7 @@ Cómo funciona por dentro:
 | Aliados y referidos | Códigos que la IA reconoce en el chat, descuento, comisión y portal del aliado | `app/panel/[id]/aliados`, `lib/aliados.ts`, `app/aliado/[token]` |
 | Producción a la medida | Órdenes de trabajo con etapas propias de cada negocio. Precio cotizado | `app/panel/[id]/produccion` |
 
-Los módulos conversan entre sí cuando están los dos: un abono de contrato, una compra pagada o una nómina pagada entran a caja; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
+Los módulos conversan entre sí cuando están los dos: un abono de contrato, una venta del punto de venta, una compra pagada o una nómina pagada entran a caja; las extras aprobadas y los recargos de Asistencia pasan a la nómina de Personas; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
 
 ## Lo que se tomó del ERP Ámbar
 
@@ -74,6 +76,9 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 ## Supuestos para revisar con NBC
 
+- Punto de venta ($75.000/mes + $190.000 de implementación) y Asistencia y horas extra ($50.000/mes + $190.000): precios propuestos dentro del rango de $50.000 a $75.000 por módulo; falta que Andrés los confirme.
+- Asistencia: la idea de estos dos módulos viene del repositorio Nexora (github.com/Shadow7099/nexora-), que no tiene licencia. Sin licencia no se puede copiar su código, así que se escribieron desde cero con la misma funcionalidad. Lo que no se trajo: passkeys (huella o Face ID) y aprobación de celulares nuevos; aquí un celular distinto deja la marcación por revisar. El PIN se guarda como texto, igual que en Personas: conviene pasarlo a hash antes de salir.
+- Recargos y extras con fecha de vigencia (`lib/asistencia.ts`): nocturna desde las 7 p. m. desde el 25/12/2025, dominical 80 % / 90 % (1/7/2026) / 100 % (1/7/2027), jornada máxima 42 h desde el 15/7/2026. Conviene que el contador del negocio los revise.
 - El fondo de pauta (10 % por defecto, se cambia en la tabla `agencias`) sale de la mensualidad después de los costos y antes del 50/50.
 - Implementación de los dos planes: 60/40. Mensualidad del plan: costos primero, fondo de pauta y 50/50.
 - Reparto de los módulos: por ahora cada módulo sigue la misma regla de la mensualidad (su costo técnico primero y luego 50/50). Falta acordarlo con NBC (`repartoModulo` en `lib/finanzas.ts`).
@@ -87,7 +92,7 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 ## Puesta en marcha
 
-1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes).
+1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes; la 0006, el punto de venta y la asistencia).
 2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
 3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Para Instagram y Messenger, el mismo webhook suscrito a los objetos `page` e `instagram` (messages, messaging_postbacks, messaging_referrals), con los permisos pages_messaging e instagram_manage_messages. Crear las plantillas de alerta, reporte y seguimiento.
 4. Crear el cliente OAuth de Google (Calendar API) con la dirección `https://DOMINIO/api/google/callback`.
