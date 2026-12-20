@@ -6,7 +6,7 @@ import { PLANES } from './planes.ts';
 export type Modulo =
   | 'remarketing' | 'pauta' | 'pagos' | 'alertas'
   | 'inventario' | 'agenda' | 'contratos' | 'caja' | 'facturacion' | 'personas'
-  | 'gerencial' | 'marketing' | 'proveedores' | 'aliados' | 'produccion';
+  | 'gerencial' | 'marketing' | 'proveedores' | 'aliados';
 
 export type InfoModulo = {
   nombre: string; incluye: string;
@@ -31,7 +31,6 @@ export const MODULOS: Record<Modulo, InfoModulo> = {
   marketing: { nombre: 'Marketing con IA', incluye: 'Contenido para redes, correos y promociones, e informe de anuncios. El consumo de IA se cobra aparte, al costo más 30 %', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'marketing', icono: 'neuro' },
   proveedores: { nombre: 'Proveedores y compras', incluye: 'Gestión de proveedores, portal del proveedor, pagos y compras de inventario', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'proveedores', icono: 'camion' },
   aliados: { nombre: 'Aliados y referidos', incluye: 'Portal de aliados, códigos de descuento, clientes referidos y comisiones', mensual: 50000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'aliados', icono: 'aliados' },
-  produccion: { nombre: 'Producción a la medida', incluye: 'Órdenes de trabajo por etapas para arreglos, confección u otro proceso propio del negocio', mensual: null, implementacion: null, grupo: 'Operación', ruta: 'produccion', icono: 'produccion' },
 };
 
 export const LISTA_MODULOS = Object.keys(MODULOS) as Modulo[];
@@ -58,7 +57,7 @@ export function mensualidad(plan: Plan, filas: Activo[], sedes: number) {
   const lineas: { clave: string; concepto: string; valor: number }[] = [{ clave: 'plan', concepto: `Plan ${PLANES[plan].nombre}`, valor: PLANES[plan].mensualidad }];
   for (const f of filas) {
     if (!f.activo || !esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo)) continue;
-    const valor = f.precio_mensual ?? MODULOS[f.modulo].mensual ?? 0; // producción a la medida: precio cotizado
+    const valor = f.precio_mensual ?? MODULOS[f.modulo].mensual ?? 0; // precio especial acordado con el negocio
     if (valor > 0) lineas.push({ clave: f.modulo, concepto: `Módulo ${MODULOS[f.modulo].nombre}`, valor });
   }
   const extra = Math.max(0, sedes - 1);
