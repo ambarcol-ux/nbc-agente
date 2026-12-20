@@ -14,7 +14,7 @@ export default function Responder({ negocioId, contactoId }: { negocioId: string
       if (!res.ok) setError(j.error); else { setTexto(''); r.refresh(); }
     }}>
       <input className="campo" placeholder="Escribe como persona del negocio…" value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <button className="boton boton-oro">Enviar</button>
+      <button className="boton boton-primario">Enviar</button>
       {error && <p className="text-xs text-red-400">{error}</p>}
     </form>
   );

@@ -1,15 +1,23 @@
 @import "tailwindcss";
 
-/* Marca blanca: los colores se pueden cambiar por agencia */
+/* Paleta "Neuro Índigo". Marca blanca: --primario y --primario-oscuro se pueden cambiar por agencia */
 :root {
-  --fondo: #0e0c0a;
-  --tarjeta: #171411;
-  --borde: #2b2620;
-  --texto: #efe9df;
-  --suave: #a39a8c;
-  --oro: #c2a476;
-  --oro-claro: #e3cfa9;
-  --crema: #f6f1e7;
+  --fondo: #F5F6FA;          /* Niebla: fondo general */
+  --tarjeta: #FFFFFF;        /* Blanco: tarjetas */
+  --borde: #E5E7EF;          /* Línea */
+  --texto: #111827;          /* Tinta */
+  --suave: #6B7280;          /* Pizarra: texto secundario */
+  --primario: #5B4BDB;       /* Índigo neuro: marca, botones, gráficas */
+  --primario-oscuro: #4535C2;/* Índigo profundo: enlaces y texto de acento */
+  --primario-suave: #EEECFC; /* Lavanda: fondos de acento */
+  --menu: #0F172A;           /* Noche: menú lateral */
+  --menu-texto: #94A3B8;
+  --burbuja: #F1F2F6;        /* Mensaje del cliente en el chat */
+  --frio: #3B82F6;           /* Cliente frío */
+  --tibio: #F59E0B;          /* Cliente tibio */
+  --caliente: #E5484D;       /* Cliente caliente */
+  --exito: #16A34A;          /* Vendido, activo, completado */
+  --crema: var(--primario-suave);
 }
 
 @theme inline {
@@ -18,21 +26,32 @@
   --color-borde: var(--borde);
   --color-texto: var(--texto);
   --color-suave: var(--suave);
-  --color-oro: var(--oro);
-  --color-oro-claro: var(--oro-claro);
+  --color-primario: var(--primario);
+  --color-primario-oscuro: var(--primario-oscuro);
+  --color-primario-suave: var(--primario-suave);
+  --color-menu: var(--menu);
+  --color-menu-texto: var(--menu-texto);
+  --color-burbuja: var(--burbuja);
+  --color-frio: var(--frio);
+  --color-tibio: var(--tibio);
+  --color-caliente: var(--caliente);
+  --color-exito: var(--exito);
   --color-crema: var(--crema);
   --font-serif: var(--font-titulos);
   --font-sans: var(--font-cuerpo);
 }
 
 body { background: var(--fondo); color: var(--texto); font-family: var(--font-cuerpo), system-ui, sans-serif; }
-h1, h2, h3 { font-family: var(--font-titulos), Georgia, serif; font-weight: 500; letter-spacing: -0.01em; }
-.tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 1rem; }
-.boton { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: 999px; padding: .6rem 1.2rem; font-size: .95rem; transition: opacity .15s; }
-.boton:hover { opacity: .88; }
-.boton-oro { background: var(--oro); color: #1a1510; }
-.boton-linea { border: 1px solid var(--oro-claro); color: var(--texto); }
-.campo { width: 100%; background: #0f0d0b; border: 1px solid var(--borde); border-radius: .6rem; padding: .6rem .8rem; color: var(--texto); }
-.campo:focus { outline: 1px solid var(--oro); }
+h1, h2, h3 { font-family: var(--font-titulos), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 1rem; box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .04); }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: .7rem; padding: .55rem 1.1rem; font-size: .9rem; font-weight: 600; transition: background .15s, opacity .15s; }
+.boton:hover { opacity: .9; }
+.boton-primario { background: var(--primario); color: #fff; }
+.boton-linea { border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); }
+.boton-linea:hover { background: var(--fondo); }
+.campo { width: 100%; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: .6rem; padding: .6rem .8rem; color: var(--texto); }
+.campo:focus { outline: 2px solid var(--primario-suave); border-color: var(--primario); }
 .etiqueta { font-size: .8rem; color: var(--suave); }
-.chip { display: inline-block; border-radius: 999px; padding: .15rem .6rem; font-size: .75rem; background: #241f19; color: var(--oro-claro); }
+.chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .15rem .65rem; font-size: .75rem; font-weight: 500; background: var(--primario-suave); color: var(--primario-oscuro); }
+.punto { display: inline-block; width: .5rem; height: .5rem; border-radius: 999px; }
+.font-serif { font-weight: 700; letter-spacing: -0.02em; }

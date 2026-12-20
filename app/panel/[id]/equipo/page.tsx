@@ -60,7 +60,7 @@ export default async function Equipo({ params }: { params: Promise<{ id: string 
       {administra && lista.length < limite && (
         <form action={invitar.bind(null, id)} className="tarjeta flex gap-3 p-4">
           <input name="correo" type="email" required placeholder="correo@negocio.com" className="campo" />
-          <button className="boton boton-oro whitespace-nowrap">Invitar</button>
+          <button className="boton boton-primario whitespace-nowrap">Invitar</button>
         </form>
       )}
       {lista.length >= limite && <p className="text-sm text-suave">Llegaste al límite de usuarios de tu plan. Para agregar más, escríbenos por soporte.</p>}

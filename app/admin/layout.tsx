@@ -2,21 +2,31 @@ import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { sesion } from '@/lib/supabase';
+import Menu, { type ItemMenu } from '@/components/Menu';
+import BarraSuperior from '@/components/BarraSuperior';
+
+const SECCIONES: ItemMenu[] = [
+  { ruta: '', nombre: 'Clientes', icono: 'clientes', grupo: 'Negocios' },
+  { ruta: 'nuevo', nombre: 'Cliente nuevo', icono: 'nuevo', grupo: 'Negocios' },
+  { ruta: 'soporte', nombre: 'Soporte', icono: 'soporte', grupo: 'Negocios' },
+  { ruta: 'instrucciones', nombre: 'Neuroventas', icono: 'neuro', grupo: 'Agente' },
+  { ruta: 'plantillas', nombre: 'Plantillas por sector', icono: 'plantillas', grupo: 'Agente' },
+  { ruta: 'ayuda', nombre: 'Videos de ayuda', icono: 'videos', grupo: 'Agente' },
+  { ruta: 'finanzas', nombre: 'Finanzas', icono: 'finanzas', grupo: 'Alianza' },
+  { ruta: 'marca', nombre: 'Marca blanca', icono: 'marca', grupo: 'Alianza' },
+];
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
   const s = await sesion();
   if (!s?.esAdmin) redirect('/panel');
   return (
-    <div>
-      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo: administración de NBC (solo la ve NBC). <Link prefetch={false} href="/demo/cliente" className="underline">Ver como cliente</Link></div>}
-      <header className="border-b border-borde">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-3 text-sm">
-          <span className="font-serif text-xl">Administración</span>
-          {[['', 'Clientes'], ['nuevo', 'Cliente nuevo'], ['instrucciones', 'Neuroventas'], ['plantillas', 'Plantillas por sector'], ['soporte', 'Soporte'], ['finanzas', 'Finanzas'], ['ayuda', 'Videos de ayuda'], ['marca', 'Marca blanca']].map(([r, n]) => <Link key={r} href={`/admin/${r}`} className="text-suave hover:text-texto">{n}</Link>)}
-          <form action="/salir" method="post" className="ml-auto"><button className="text-suave">Salir</button></form>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+    <div className="min-h-screen">
+      <Menu base="/admin" items={SECCIONES} marca="Neuro Business Center" />
+      <div className="lg:pl-64">
+        {DEMO && <div className="bg-primario-suave px-4 py-1.5 text-center text-xs text-primario-oscuro">Modo demo: administración de NBC (solo la ve NBC). <Link prefetch={false} href="/demo/cliente" className="font-semibold underline">Ver como cliente</Link></div>}
+        <BarraSuperior titulo="Administración" subtitulo="Solo para el equipo de NBC" iniciales="NBC" />
+        <main className="px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
     </div>
   );
 }

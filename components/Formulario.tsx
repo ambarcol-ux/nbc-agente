@@ -40,28 +40,28 @@ export default function Formulario({ negocioId, plan, sector, datosIniciales, pa
   return (
     <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
       <aside>
-        <div className="h-2 rounded bg-borde"><div className="h-2 rounded bg-oro" style={{ width: `${avance(datos, plan)}%` }} /></div>
+        <div className="h-2 rounded bg-borde"><div className="h-2 rounded bg-primario" style={{ width: `${avance(datos, plan)}%` }} /></div>
         <p className="mt-1 text-xs text-suave">{avance(datos, plan)} % · {guardado}</p>
         <ol className="mt-4 space-y-1 text-sm">
           {pasos.map((p, k) => {
             const pendiente = falta.some((f) => f.paso === p.n);
-            return <li key={p.n}><button onClick={() => setI(k)} className={`w-full rounded-lg px-3 py-2 text-left ${k === i ? 'bg-tarjeta text-texto' : 'text-suave'}`}>{p.n}. {p.titulo} {pendiente ? <span className="text-red-400">•</span> : <span className="text-oro">✓</span>}</button></li>;
+            return <li key={p.n}><button onClick={() => setI(k)} className={`w-full rounded-lg px-3 py-2 text-left ${k === i ? 'bg-tarjeta text-texto' : 'text-suave'}`}>{p.n}. {p.titulo} {pendiente ? <span className="text-red-400">•</span> : <span className="text-primario">✓</span>}</button></li>;
           })}
         </ol>
       </aside>
       <section className="tarjeta p-6">
-        <p className="text-xs text-oro-claro">Paso {paso.n} de {pasos[pasos.length - 1].n}</p>
+        <p className="text-xs text-primario-oscuro">Paso {paso.n} de {pasos[pasos.length - 1].n}</p>
         <h2 className="text-3xl">{paso.titulo}</h2>
         <p className="text-sm text-suave">{paso.ayuda}</p>
         <div className="mt-6 space-y-5">
           {paso.campos.filter((c) => !c.soloPlanes || c.soloPlanes.includes(plan as 'vende')).map((c) => (
             <label key={c.id} className="block">
-              <span className="font-medium">{c.etiqueta}{c.clave && <span className="text-oro"> *</span>}</span>
+              <span className="font-medium">{c.etiqueta}{c.clave && <span className="text-primario"> *</span>}</span>
               <span className="block text-xs text-suave">Ejemplo: {ejemplo(c, sector)}</span>
               {c.tipo === 'opcion' ? (
-                <span className="mt-2 flex flex-wrap gap-2">{c.opciones!.map((o) => <button type="button" key={o} onClick={() => setDatos({ ...datos, [c.id]: o })} className={`boton text-sm ${datos[c.id] === o ? 'boton-oro' : 'boton-linea'}`}>{o}</button>)}</span>
+                <span className="mt-2 flex flex-wrap gap-2">{c.opciones!.map((o) => <button type="button" key={o} onClick={() => setDatos({ ...datos, [c.id]: o })} className={`boton text-sm ${datos[c.id] === o ? 'boton-primario' : 'boton-linea'}`}>{o}</button>)}</span>
               ) : c.tipo === 'archivo' ? (
-                <span className="mt-2 block"><input type="file" className="campo" accept="application/pdf,image/*,.csv" onChange={(e) => e.target.files?.[0] && subirArchivo(e.target.files[0])} />{datos[c.id] && <span className="text-xs text-oro-claro">Subido: {datos[c.id]}</span>}</span>
+                <span className="mt-2 block"><input type="file" className="campo" accept="application/pdf,image/*,.csv" onChange={(e) => e.target.files?.[0] && subirArchivo(e.target.files[0])} />{datos[c.id] && <span className="text-xs text-primario-oscuro">Subido: {datos[c.id]}</span>}</span>
               ) : c.tipo === 'largo' || c.tipo === 'lista' ? (
                 <textarea className="campo mt-2" rows={c.tipo === 'lista' ? 6 : 3} value={datos[c.id] ?? ''} onChange={(e) => setDatos({ ...datos, [c.id]: e.target.value })} />
               ) : (
@@ -72,11 +72,11 @@ export default function Formulario({ negocioId, plan, sector, datosIniciales, pa
         </div>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {i > 0 && <button className="boton boton-linea" onClick={() => setI(i - 1)}>Anterior</button>}
-          {i < pasos.length - 1 ? <button className="boton boton-oro" onClick={() => setI(i + 1)}>Siguiente</button>
-            : <button className="boton boton-oro" onClick={enviar}>Enviar formulario</button>}
+          {i < pasos.length - 1 ? <button className="boton boton-primario" onClick={() => setI(i + 1)}>Siguiente</button>
+            : <button className="boton boton-primario" onClick={enviar}>Enviar formulario</button>}
           {falta.length > 0 && <span className="text-xs text-suave">Falta: {falta.slice(0, 4).map((f) => f.campo).join(', ')}{falta.length > 4 ? '…' : ''}</span>}
         </div>
-        {mensaje && <p className="mt-4 rounded-lg bg-[#1f1b16] p-3 text-sm text-oro-claro">{mensaje}</p>}
+        {mensaje && <p className="mt-4 rounded-lg bg-fondo p-3 text-sm text-primario-oscuro">{mensaje}</p>}
       </section>
     </div>
   );

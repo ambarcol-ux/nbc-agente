@@ -17,7 +17,7 @@ export default function NuevoTicket({ negocioId }: { negocioId: string }) {
       <input name="asunto" required className="campo" placeholder="¿En qué te ayudamos?" />
       <textarea name="detalle" rows={3} className="campo" placeholder="Cuéntanos el detalle" />
       <label className="flex gap-2 text-sm"><input type="checkbox" name="critica" /> El agente dejó de responder</label>
-      <button className="boton boton-oro">Enviar</button>{ok && <span className="ml-3 text-sm text-oro-claro">{ok}</span>}
+      <button className="boton boton-primario">Enviar</button>{ok && <span className="ml-3 text-sm text-primario-oscuro">{ok}</span>}
     </form>
   );
 }

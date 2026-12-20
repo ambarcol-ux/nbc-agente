@@ -23,7 +23,7 @@ export default async function AdminAyuda() {
       <p className="text-sm text-suave">Una línea por video: <code>tema | título | enlace</code> (YouTube, Loom o Vimeo). Los ven todos tus clientes en su Centro de ayuda, y el asistente de soporte los recomienda.</p>
       <form action={guardar} className="space-y-3">
         <textarea name="videos" defaultValue={texto} rows={14} className="campo font-mono text-sm" placeholder={'Empezar | Cómo conectar tu WhatsApp | https://youtu.be/...\nCRM | Cómo tomar una conversación | https://www.loom.com/share/...'} />
-        <button className="boton boton-oro">Guardar</button>
+        <button className="boton boton-primario">Guardar</button>
       </form>
     </div>
   );

@@ -14,7 +14,7 @@ const hace = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 
 function datos(): Record<string, Fila[]> {
   const t: Record<string, Fila[]> = {};
-  t.agencias = [{ id: AG, nombre: 'Neuro Business Center', logo_url: null, color_primario: '#c2a476', color_secundario: '#e3cfa9', whatsapp_soporte: '573000000000', fondo_pauta_pct: 10,
+  t.agencias = [{ id: AG, nombre: 'Neuro Business Center', logo_url: null, color_primario: '#5B4BDB', color_secundario: '#4535C2', whatsapp_soporte: '573000000000', fondo_pauta_pct: 10,
     videos: [
       { tema: 'Empezar', titulo: 'Cómo conectar tu WhatsApp en 5 minutos', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
       { tema: 'Empezar', titulo: 'Llenar el formulario guiado', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },

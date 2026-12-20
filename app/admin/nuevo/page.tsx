@@ -11,7 +11,7 @@ export default function Nuevo() {
       <label className="block"><span className="etiqueta">Plan</span><select name="plan" className="campo mt-1">{Object.entries(PLANES).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>
       <label className="block"><span className="etiqueta">Sector</span><select name="sector" className="campo mt-1">{SECTORES.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
       <label className="block"><span className="etiqueta">Correo del dueño</span><input name="correo" type="email" className="campo mt-1" /></label>
-      <button className="boton boton-oro">Crear y enviar acceso</button>
+      <button className="boton boton-primario">Crear y enviar acceso</button>
     </form>
   );
 }

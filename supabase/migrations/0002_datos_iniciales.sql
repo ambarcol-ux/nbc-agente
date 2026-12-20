@@ -1,7 +1,7 @@
 -- Datos iniciales: agencia NBC, instrucciones base de ejemplo y plantillas por sector.
 -- NBC reemplaza las instrucciones y los guiones con su metodología desde el panel de administración.
 insert into public.agencias (id, nombre, color_primario, color_secundario)
-values ('00000000-0000-0000-0000-0000000000a1', 'Neuro Business Center', '#c2a476', '#e3cfa9')
+values ('00000000-0000-0000-0000-0000000000a1', 'Neuro Business Center', '#5B4BDB', '#4535C2')
 on conflict (id) do nothing;
 
 insert into public.instrucciones_base (agencia_id, version, contenido, activa) values

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, Inter } from 'next/font/google';
+import { Plus_Jakarta_Sans, Inter } from 'next/font/google';
 import './globals.css';
 
-const titulos = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600'], style: ['normal', 'italic'], variable: '--font-titulos' });
+const titulos = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--font-titulos' });
 const cuerpo = Inter({ subsets: ['latin'], variable: '--font-cuerpo' });
 
 export const metadata: Metadata = {

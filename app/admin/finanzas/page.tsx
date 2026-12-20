@@ -84,7 +84,7 @@ export default async function Finanzas({ searchParams }: { searchParams: Promise
         <form action={guardarReferido} className="grid gap-2 sm:grid-cols-5">
           <input name="empresa" required placeholder="Empresa" className="campo" /><input name="contacto" placeholder="Contacto" className="campo" />
           <input name="implementacion" type="number" placeholder="Implementación" className="campo" /><input name="mensualidad" type="number" placeholder="Mensualidad" className="campo" />
-          <button className="boton boton-oro">Agregar referido</button>
+          <button className="boton boton-primario">Agregar referido</button>
         </form>
       </section>
     </div>

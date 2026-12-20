@@ -21,7 +21,7 @@ export default function CambiosRapidos({ negocioId, datos, paso }: { negocioId: 
         <label key={k} className="block"><span className="etiqueta">{n}</span>
           <textarea className="campo mt-1" rows={k === 'catalogo' ? 5 : 2} value={d[k] ?? ''} onChange={(e) => { setOk(false); setD({ ...d, [k]: e.target.value }); }} /></label>
       ))}
-      <button className="boton boton-oro">Guardar cambios</button>{ok && <span className="ml-3 text-sm text-oro-claro">Guardado</span>}
+      <button className="boton boton-primario">Guardar cambios</button>{ok && <span className="ml-3 text-sm text-primario-oscuro">Guardado</span>}
     </form>
   );
 }

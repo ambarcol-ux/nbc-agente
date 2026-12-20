@@ -35,7 +35,7 @@ export default async function Conocimiento({ params }: { params: Promise<{ id: s
                 <p className="font-medium">{q.pregunta}</p>
                 <Contestar url="/api/preguntas" metodo="PATCH" cuerpo={{ id: q.id, negocio_id: id }} inicial={q.respuesta ?? ''} boton="Corregir" />
                 <div className="mt-2 flex gap-2">
-                  <Accion url="/api/preguntas" metodo="PATCH" cuerpo={{ id: q.id, negocio_id: id, aprobada: true }} clase="boton boton-oro text-sm">Aprobar</Accion>
+                  <Accion url="/api/preguntas" metodo="PATCH" cuerpo={{ id: q.id, negocio_id: id, aprobada: true }} clase="boton boton-primario text-sm">Aprobar</Accion>
                   <Accion url="/api/preguntas" metodo="DELETE" cuerpo={{ id: q.id, negocio_id: id }}>Quitar</Accion>
                 </div>
               </div>

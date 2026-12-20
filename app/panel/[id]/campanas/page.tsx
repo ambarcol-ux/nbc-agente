@@ -45,7 +45,7 @@ export default async function Campanas({ params }: { params: Promise<{ id: strin
         <fieldset className="text-sm"><legend className="etiqueta">Etapas</legend><div className="flex flex-wrap gap-3">{ETAPAS.map((e) => <label key={e} className="flex gap-1"><input type="checkbox" name="etapas" value={e} />{e}</label>)}</div></fieldset>
         <fieldset className="text-sm"><legend className="etiqueta">Temperatura</legend><div className="flex flex-wrap gap-3">{TEMPS.map((e) => <label key={e} className="flex gap-1"><input type="checkbox" name="temperaturas" value={e} />{e}</label>)}</div></fieldset>
         <label><span className="etiqueta">Sin hablar hace al menos (días)</span><input name="dias" type="number" min={0} className="campo" /></label>
-        <div className="flex items-end"><button className="boton boton-oro">Crear campaña</button></div>
+        <div className="flex items-end"><button className="boton boton-primario">Crear campaña</button></div>
       </form>
       <table className="w-full text-sm">
         <thead className="text-left text-suave"><tr><th className="py-2">Campaña</th><th>Plantilla</th><th>Alcance</th><th>Respondieron</th><th></th></tr></thead>

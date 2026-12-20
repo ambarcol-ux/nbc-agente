@@ -3,34 +3,44 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { usuario } from '@/lib/supabase';
 import { PLANES, type Plan } from '@/lib/planes';
+import Menu, { type ItemMenu } from '@/components/Menu';
+import BarraSuperior from '@/components/BarraSuperior';
 
-const SECCIONES = [
-  ['', 'Tablero'], ['conversaciones', 'CRM y chats'], ['conocimiento', 'Lo que sabe el agente'],
-  ['formulario', 'Formulario'], ['whatsapp', 'WhatsApp'], ['integraciones', 'Integraciones'], ['embudo', 'Embudo'], ['campanas', 'Remarketing'], ['equipo', 'Equipo'], ['pagos', 'Mi plan'], ['pruebas', 'Pruebas'], ['soporte', 'Soporte'], ['ayuda', 'Ayuda'],
+const SECCIONES: ItemMenu[] = [
+  { ruta: '', nombre: 'Tablero', icono: 'tablero', grupo: 'Ventas' },
+  { ruta: 'conversaciones', nombre: 'CRM y chats', icono: 'chats', grupo: 'Ventas' },
+  { ruta: 'embudo', nombre: 'Embudo', icono: 'embudo', grupo: 'Ventas' },
+  { ruta: 'campanas', nombre: 'Remarketing', icono: 'campanas', grupo: 'Ventas' },
+  { ruta: 'conocimiento', nombre: 'Lo que sabe el agente', icono: 'saber', grupo: 'Agente' },
+  { ruta: 'formulario', nombre: 'Formulario', icono: 'formulario', grupo: 'Agente' },
+  { ruta: 'pruebas', nombre: 'Pruebas', icono: 'pruebas', grupo: 'Agente' },
+  { ruta: 'whatsapp', nombre: 'WhatsApp', icono: 'whatsapp', grupo: 'Conexiones' },
+  { ruta: 'integraciones', nombre: 'Integraciones', icono: 'integraciones', grupo: 'Conexiones' },
+  { ruta: 'equipo', nombre: 'Equipo', icono: 'equipo', grupo: 'Cuenta' },
+  { ruta: 'pagos', nombre: 'Mi plan', icono: 'plan', grupo: 'Cuenta' },
+  { ruta: 'soporte', nombre: 'Soporte', icono: 'soporte', grupo: 'Cuenta' },
+  { ruta: 'ayuda', nombre: 'Ayuda', icono: 'ayuda', grupo: 'Cuenta' },
 ];
 
 export default async function LayoutNegocio({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sb = await usuario();
-  const { data: n } = await sb.from('negocios').select('id, nombre, plan, estado, agencia:agencias(nombre, logo_url, color_primario, color_secundario)').eq('id', id).maybeSingle();
+  const { data: n } = await sb.from('negocios').select('id, nombre, plan, estado, agente_activo, agencia:agencias(nombre, logo_url, color_primario, color_secundario)').eq('id', id).maybeSingle();
   if (!n) notFound();
   const ag = n.agencia as unknown as { nombre: string; logo_url: string | null; color_primario: string; color_secundario: string } | null;
-  // Marca blanca: el color de la agencia reemplaza el dorado
-  const estilo = ag ? ({ '--oro': ag.color_primario, '--oro-claro': ag.color_secundario } as React.CSSProperties) : undefined;
+  // Marca blanca: el color de la agencia reemplaza el índigo
+  const estilo = ag ? ({ '--primario': ag.color_primario, '--primario-oscuro': ag.color_secundario } as React.CSSProperties) : undefined;
+  const iniciales = String(n.nombre).split(' ').filter((p: string) => p.length > 2).map((p: string) => p[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div style={estilo} className="min-h-screen">
-      {DEMO && <div className="bg-oro px-4 py-1.5 text-center text-xs text-black">Modo demo: así ve el panel el dueño del negocio. Nada se envía a WhatsApp ni a Meta. <Link prefetch={false} href="/demo/admin" className="underline">Ver como administrador de NBC</Link></div>}
-      <header className="border-b border-borde">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-3">
-          {ag?.logo_url ? <img src={ag.logo_url} alt={ag.nombre} className="h-8" /> : <span className="font-serif text-xl">{ag?.nombre ?? 'Panel'}</span>}
-          <span className="text-suave">·</span><span>{n.nombre}</span><span className="chip">{PLANES[n.plan as Plan].nombre}</span>
-          <form action="/salir" method="post" className="ml-auto"><button className="text-sm text-suave">Salir</button></form>
-        </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5 pb-2 text-sm">
-          {SECCIONES.map(([ruta, nombre]) => <Link key={ruta} href={`/panel/${id}/${ruta}`} className="whitespace-nowrap rounded-full px-3 py-1.5 text-suave hover:bg-tarjeta hover:text-texto">{nombre}</Link>)}
-        </nav>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+      <Menu base={`/panel/${id}`} items={SECCIONES} marca={ag?.nombre ?? 'Panel'} logo={ag?.logo_url}
+        pie={<div className="rounded-xl bg-white/5 p-3 text-xs"><p className="text-white">Plan {PLANES[n.plan as Plan].nombre}</p><p className="mt-0.5">{PLANES[n.plan as Plan].conversaciones.toLocaleString('es-CO')} conversaciones al mes</p><Link href={`/panel/${id}/pagos`} className="mt-2 inline-block text-primario-suave underline">Ver mi plan</Link></div>} />
+      <div className="lg:pl-64">
+        {DEMO && <div className="bg-primario-suave px-4 py-1.5 text-center text-xs text-primario-oscuro">Modo demo: así ve el panel el dueño del negocio. Nada se envía a WhatsApp ni a Meta. <Link prefetch={false} href="/demo/admin" className="font-semibold underline">Ver como administrador de NBC</Link></div>}
+        <BarraSuperior titulo={n.nombre} iniciales={iniciales || 'N'}
+          subtitulo={<><span className="chip">{PLANES[n.plan as Plan].nombre}</span><span className="flex items-center gap-1"><span className={`punto ${n.agente_activo ? 'bg-exito' : 'bg-tibio'}`} />{n.agente_activo ? 'Agente activo' : 'En implementación'}</span></>} />
+        <main className="px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
     </div>
   );
 }

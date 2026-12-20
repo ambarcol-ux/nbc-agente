@@ -24,12 +24,12 @@ export default function AsistenteSoporte({ negocioId }: { negocioId: string }) {
     <div className="tarjeta flex h-[28rem] flex-col p-4">
       <h2 className="text-xl">Asistente de soporte</h2>
       <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1 text-sm">
-        {hist.map((t, i) => <p key={i} className={`whitespace-pre-wrap rounded-xl px-3 py-2 ${t.rol === 'usuario' ? 'ml-8 bg-[#2a241c]' : 'mr-8 border border-borde'}`}>{t.texto}</p>)}
+        {hist.map((t, i) => <p key={i} className={`whitespace-pre-wrap rounded-xl px-3 py-2 ${t.rol === 'usuario' ? 'ml-8 bg-primario-suave' : 'mr-8 border border-borde'}`}>{t.texto}</p>)}
         {cargando && <p className="text-suave">Escribiendo…</p>}
       </div>
       <form onSubmit={enviar} className="mt-3 flex gap-2">
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: el agente no está respondiendo" className="campo" />
-        <button className="boton boton-oro" disabled={cargando}>Enviar</button>
+        <button className="boton boton-primario" disabled={cargando}>Enviar</button>
       </form>
     </div>
   );

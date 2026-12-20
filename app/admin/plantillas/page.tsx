@@ -18,7 +18,7 @@ export default async function Plantillas() {
               <input name="nombre" defaultValue={p?.nombre ?? s.nombre} className="campo" />
               <textarea name="guion" rows={6} defaultValue={p?.guion ?? ''} placeholder="Guion de venta del sector" className="campo text-sm" />
               <textarea name="objeciones" rows={4} defaultValue={((p?.objeciones ?? []) as { objecion: string; respuesta: string }[]).map((o) => `${o.objecion} → ${o.respuesta}`).join('\n')} placeholder="Objeción → respuesta (una por línea)" className="campo text-sm" />
-              <button className="boton boton-oro text-sm">Guardar</button>
+              <button className="boton boton-primario text-sm">Guardar</button>
             </form>
           );
         })}

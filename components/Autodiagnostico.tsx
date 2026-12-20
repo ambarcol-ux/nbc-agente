@@ -27,19 +27,19 @@ export default function Autodiagnostico() {
             <div className="mt-2 flex flex-wrap gap-2">
               {p.opciones.map((o) => (
                 <button key={o} onClick={() => setR({ ...r, [p.id]: o })}
-                  className={`boton ${r[p.id] === o ? 'boton-oro' : 'boton-linea'}`}>{o}</button>
+                  className={`boton ${r[p.id] === o ? 'boton-primario' : 'boton-linea'}`}>{o}</button>
               ))}
             </div>
           </div>
         ))}
       </div>
       {listo && (
-        <div className="mt-8 rounded-xl bg-crema p-5 text-[#1a1510]">
+        <div className="mt-8 rounded-xl bg-crema p-5 text-texto">
           <p className="text-sm uppercase tracking-wide opacity-70">Te recomendamos</p>
           <p className="font-serif text-3xl">{plan}</p>
           <p className="mt-1">{porque}</p>
           <a href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_VENTAS ?? ''}?text=${encodeURIComponent(`Hola, hice el autodiagnóstico y me recomendaron el plan ${plan}.`)}`}
-            className="boton mt-4 bg-[#1a1510] text-crema">Hablar con un asesor</a>
+            className="boton mt-4 bg-primario text-white">Hablar con un asesor</a>
         </div>
       )}
     </div>

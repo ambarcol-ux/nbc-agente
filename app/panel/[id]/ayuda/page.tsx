@@ -31,7 +31,7 @@ export default async function Ayuda({ params }: { params: Promise<{ id: string }
               return (
                 <div key={v.url} className="tarjeta overflow-hidden">
                   {src ? <iframe src={src} title={v.titulo} className="aspect-video w-full" allow="fullscreen; picture-in-picture" loading="lazy" />
-                    : <a href={v.url} target="_blank" className="flex aspect-video items-center justify-center text-oro-claro underline">Ver video</a>}
+                    : <a href={v.url} target="_blank" className="flex aspect-video items-center justify-center text-primario-oscuro underline">Ver video</a>}
                   <p className="p-3 text-sm">{v.titulo}</p>
                 </div>
               );
