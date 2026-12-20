@@ -22,8 +22,7 @@ function datos(): Record<string, Fila[]> {
       { tema: 'CRM', titulo: 'Tomar una conversación y devolverla al agente', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
     ], created_at: hace(90 * 1440) }];
   const base = { agencia_id: AG, wa_token: 'demo', page_token: null, coexistencia: true, humano_nombre: 'Laura', humano_whatsapp: '573001112233', aviso_privacidad: null,
-    pausado_por_cartera: false, agenda: { duracion_min: 60, dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }, google_calendario: 'primary', ultimo_mensaje_at: hace(4), plantilla_recordatorio: null,
-    etapas_produccion: ['Recibido', 'En proceso', 'Control de calidad', 'Listo', 'Entregado'] };
+    pausado_por_cartera: false, agenda: { duracion_min: 60, dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }, google_calendario: 'primary', ultimo_mensaje_at: hace(4), plantilla_recordatorio: null };
   t.negocios = [
     { ...base, id: N1, nombre: 'Restaurante La Fogata', sector: 'restaurante', plan: 'crece', estado: 'activo', agente_nombre: 'Sofía', agente_activo: true, wa_numero: '+57 310 555 0101', phone_number_id: 'demo1',
       fb_page_id: 'p1', ig_id: 'ig1', page_token: 'demo', google_refresh_token: 'demo', pasarela: 'wompi', pasarela_llave: 'demo', created_at: hace(60 * 1440) },
@@ -97,8 +96,8 @@ function datos(): Record<string, Fila[]> {
   // Módulos: La Fogata tiene casi todos para mostrar el sistema completo; Bella Piel, los de ventas.
   const desde = per(1);
   const S1 = 'd6000000-0000-4000-8000-000000000001', S2 = 'd6000000-0000-4000-8000-000000000002', S3 = 'd6000000-0000-4000-8000-000000000003', S4 = 'd6000000-0000-4000-8000-000000000004';
-  t.negocio_modulos = ['remarketing', 'pagos', 'alertas', 'pauta', 'contratos', 'caja', 'facturacion', 'personas', 'gerencial', 'marketing', 'proveedores', 'aliados', 'produccion']
-    .map((m) => ({ negocio_id: N1, modulo: m, activo: true, precio_mensual: m === 'produccion' ? 120000 : null, precio_implementacion: m === 'produccion' ? 400000 : null, desde, created_at: hace(30 * 1440) }))
+  t.negocio_modulos = ['remarketing', 'pagos', 'alertas', 'pauta', 'contratos', 'caja', 'facturacion', 'personas', 'gerencial', 'marketing', 'proveedores', 'aliados']
+    .map((m) => ({ negocio_id: N1, modulo: m, activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(30 * 1440) }))
     .concat(['remarketing', 'pagos', 'alertas', 'pauta'].map((m) => ({ negocio_id: N2, modulo: m, activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(30 * 1440) })));
   t.solicitudes_modulo = [{ id: uid(), negocio_id: N2, modulo: 'contratos', estado: 'pendiente', created_at: hace(300) }];
   t.sedes = [
@@ -153,14 +152,16 @@ function datos(): Record<string, Fila[]> {
   const primero = new Date(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth(), 1)).toISOString().slice(0, 10);
   t.metas = [{ id: uid(), negocio_id: N1, sede_id: S1, mes: primero, ventas: 1300000, clientes: 40 }, { id: uid(), negocio_id: N1, sede_id: S2, mes: primero, ventas: 500000, clientes: 15 }];
   t.piezas_marketing = [{ id: uid(), negocio_id: N1, tipo: 'post', tema: 'Menú de Navidad', contenido: 'Esta Navidad, la mesa la ponemos nosotros 🎄\nMamona para 2 + postre por $85.000. Reserva por WhatsApp.\n#Villavicencio #ComidaLlanera', costo_usd: 0.02, created_at: hace(2 * 1440) }];
-  const PV = 'd8300000-0000-4000-8000-000000000001';
-  t.proveedores = [{ id: PV, negocio_id: N1, nombre: 'Carnes del Llano SAS', nit: '900123456-7', contacto: 'Hernán', telefono: '573108889900', correo: null, token_portal: 'demoproveedor1', activo: true, created_at: hace(60 * 1440) }];
-  t.compras = [{ id: uid(), negocio_id: N1, proveedor_id: PV, sede_id: S1, numero: 1, items: [{ producto_id: prod(4), nombre: 'Carne de ternera (kg)', cantidad: 30, costo: 38000 }], total: 1140000, pagado: 500000, estado: 'recibida', fecha: dia(-3), vence: dia(12), recibida_at: hace(3 * 1440), nota: null, created_at: hace(4 * 1440) }];
+  const PV = 'd8300000-0000-4000-8000-000000000001', PV2 = 'd8300000-0000-4000-8000-000000000002';
+  t.proveedores = [{ id: PV, negocio_id: N1, nombre: 'Carnes del Llano SAS', nit: '900123456-7', contacto: 'Hernán', telefono: '573108889900', correo: null, token_portal: 'demoproveedor1', activo: true, created_at: hace(60 * 1440) },
+    { id: PV2, negocio_id: N1, nombre: 'Distribuidora Aseo Llano', nit: '901555222-1', contacto: 'Marcela', telefono: '573102223344', correo: null, token_portal: 'demoproveedor2', activo: true, created_at: hace(40 * 1440) }];
+  t.compras = [{ id: uid(), negocio_id: N1, proveedor_id: PV, sede_id: S1, numero: 1, items: [{ producto_id: prod(4), nombre: 'Carne de ternera (kg)', cantidad: 30, costo: 38000 }], total: 1140000, pagado: 500000, estado: 'recibida', categoria: 'mercancia', fecha: dia(-3), vence: dia(12), recibida_at: hace(3 * 1440), nota: null, created_at: hace(4 * 1440) },
+    { id: uid(), negocio_id: N1, proveedor_id: PV2, sede_id: S1, numero: 2, items: [{ producto_id: null, nombre: 'Detergente y desengrasante', cantidad: 4, costo: 18500 }, { producto_id: null, nombre: 'Servilletas (paquete)', cantidad: 10, costo: 6200 }], total: 136000, pagado: 136000, estado: 'recibida', categoria: 'gasto', fecha: dia(-1), vence: null, recibida_at: hace(1440), nota: null, created_at: hace(1440) },
+    { id: uid(), negocio_id: N1, proveedor_id: PV, sede_id: S2, numero: 3, items: [{ producto_id: prod(4), nombre: 'Carne de ternera (kg)', cantidad: 12, costo: 37500 }], total: 450000, pagado: 0, estado: 'pedida', categoria: 'mercancia', fecha: hoy, vence: dia(15), recibida_at: null, nota: 'Llega el lunes', created_at: hace(120) }];
   t.pagos_proveedor = [{ id: uid(), negocio_id: N1, compra_id: t.compras[0].id, valor: 500000, metodo: 'transferencia', fecha: dia(-3), created_at: hace(3 * 1440) }];
   const AL = 'd8400000-0000-4000-8000-000000000001';
   t.aliados = [{ id: AL, negocio_id: N1, nombre: 'Paola Influencer', telefono: '573117778899', correo: null, codigo: 'PAOLA10', descuento_pct: 10, comision_pct: 8, token_portal: 'demoaliado1', activo: true, created_at: hace(30 * 1440) }];
   t.referidos_aliado = [{ id: uid(), negocio_id: N1, aliado_id: AL, contacto_id: 'd2000000-0000-4000-8000-000000000007', cliente: 'Diana Ruiz', valor_venta: 100000, comision: 8000, estado: 'compro', created_at: hace(3000) }];
-  t.ordenes_trabajo = [{ id: uid(), negocio_id: N1, numero: 1, sede_id: S1, contacto_id: 'd2000000-0000-4000-8000-000000000006', contrato_id: C1, cliente: 'Carlos Mejía', descripcion: 'Montaje del evento: carpa, 4 mesas y menú para 30', etapa: 'En proceso', responsable: 'Laura', entrega: dia(5), valor: 2400000, created_at: hace(500) }];
   t.citas.forEach((c) => Object.assign(c, { sede_id: S1, servicio_id: t.servicios[0].id, primera_visita: false, codigo_llegada: 'demollegada0001', llegada_at: null, recordatorio_at: null, origen: 'chat' }));
   const mesN1 = mensualidad('crece', t.negocio_modulos.filter((m) => m.negocio_id === N1) as never, 2);
   t.facturas_nbc = [

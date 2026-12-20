@@ -36,7 +36,7 @@ Dos planes (antes de IVA): **Responde** ($490.000 de implementación + $150.000/
 
 Cómo funciona por dentro:
 
-- La tabla `negocio_modulos` guarda qué módulos tiene cada negocio (con precio especial si hace falta, como en Producción a la medida). `modulosDe(plan, filas)` junta los del plan con los activados.
+- La tabla `negocio_modulos` guarda qué módulos tiene cada negocio (con precio especial si se acuerda uno). `modulosDe(plan, filas)` junta los del plan con los activados.
 - Cada tabla de un módulo tiene su política RLS: `puede_ver_negocio(negocio_id) and modulo_activo(negocio_id, 'modulo')`. Si el módulo se apaga, los datos quedan guardados pero nadie los ve hasta volver a activarlo.
 - El menú del panel muestra solo lo que el negocio tiene, y cada página revisa el módulo con `guardia()` (`lib/guardia.ts`). Las acciones del servidor usan `conModulo()` (`lib/api.ts`).
 - La mensualidad sale en una sola factura con el detalle: plan, cada módulo y las sedes adicionales. La implementación de cada módulo se cobra una vez, el mes en que se activa (`lib/facturacion.ts`).
@@ -56,9 +56,8 @@ Cómo funciona por dentro:
 | Personas | Equipo, asistencia con PIN, novedades, nómina de referencia y contrato laboral imprimible | `app/panel/[id]/personas`, `lib/nomina.ts` |
 | Tablero gerencial | Metas por sede, semáforo y embudo, se actualiza solo | `app/panel/[id]/gerencial`, `lib/gerencial.ts` |
 | Marketing con IA | Posts, historias, reels, correos y promociones con los datos del negocio. La IA se cobra al costo + 30 % | `app/panel/[id]/marketing`, `lib/marketing.ts` |
-| Proveedores y compras | Órdenes de compra, recepción al inventario, pagos a caja, cuentas por pagar y portal del proveedor | `app/panel/[id]/proveedores`, `app/proveedor/[token]` |
+| Proveedores y compras | Registro de compras (qué, a quién, cuánto costó), recepción al inventario con el costo, pagos a caja, cuentas por pagar y portal del proveedor. El costo de las compras alimenta la ganancia en Caja y finanzas | `app/panel/[id]/proveedores`, `app/proveedor/[token]` |
 | Aliados y referidos | Códigos que la IA reconoce en el chat, descuento, comisión y portal del aliado | `app/panel/[id]/aliados`, `lib/aliados.ts`, `app/aliado/[token]` |
-| Producción a la medida | Órdenes de trabajo con etapas propias de cada negocio. Precio cotizado | `app/panel/[id]/produccion` |
 
 Los módulos conversan entre sí cuando están los dos: un abono de contrato, una compra pagada o una nómina pagada entran a caja; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
 
@@ -87,7 +86,7 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 ## Puesta en marcha
 
-1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes).
+1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes; la 0005 quita Producción a la medida y agrega el tipo de compra).
 2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
 3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Para Instagram y Messenger, el mismo webhook suscrito a los objetos `page` e `instagram` (messages, messaging_postbacks, messaging_referrals), con los permisos pages_messaging e instagram_manage_messages. Crear las plantillas de alerta, reporte y seguimiento.
 4. Crear el cliente OAuth de Google (Calendar API) con la dirección `https://DOMINIO/api/google/callback`.

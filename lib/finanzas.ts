@@ -10,7 +10,7 @@ export const COSTO_TECNICO: Record<Plan, number> = { responde: 75000, crece: 111
 /** Costo mensual estimado de cada módulo (soporte + infraestructura + IA). Va primero al aliado tecnológico. */
 export const COSTO_MODULO: Record<string, number> = {
   remarketing: 23000, pauta: 20000, pagos: 11000, alertas: 5000, inventario: 23000, agenda: 13000, contratos: 20000, caja: 18000,
-  facturacion: 18000, personas: 18000, gerencial: 11000, marketing: 20000, proveedores: 11000, aliados: 18000, produccion: 20000, sede: 10000,
+  facturacion: 18000, personas: 18000, gerencial: 11000, marketing: 20000, proveedores: 11000, aliados: 18000, sede: 10000,
 };
 
 export type Reparto = { tecnologia: number; nbc: number; fondoPauta: number };

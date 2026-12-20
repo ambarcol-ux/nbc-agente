@@ -17,9 +17,9 @@ test('Crece trae inventario y agenda; los demás se activan aparte', () => {
 });
 
 test('mensualidad: plan + módulos no incluidos + sedes adicionales', () => {
-  const m = mensualidad('crece', [{ modulo: 'inventario', activo: true }, { modulo: 'caja', activo: true }, { modulo: 'produccion', activo: true, precio_mensual: 120000 }], 3);
-  assert.deepEqual(m.lineas.map((l) => [l.clave, l.valor]), [['plan', 300000], ['caja', 75000], ['produccion', 120000], ['sede', 100000]]);
-  assert.equal(m.total, 595000);
+  const m = mensualidad('crece', [{ modulo: 'inventario', activo: true }, { modulo: 'caja', activo: true }, { modulo: 'aliados', activo: true, precio_mensual: 40000 }], 3);
+  assert.deepEqual(m.lineas.map((l) => [l.clave, l.valor]), [['plan', 300000], ['caja', 75000], ['aliados', 40000], ['sede', 100000]]);
+  assert.equal(m.total, 515000);
   assert.equal(implementacionModulo('crece', { modulo: 'agenda', activo: true }), 0);
   assert.equal(implementacionModulo('responde', { modulo: 'agenda', activo: true }), 190000);
 });
@@ -91,4 +91,24 @@ test('Siigo: lectura de ítems y total con IVA', () => {
   assert.equal(items.length, 2);
   assert.equal(items[1].precio, 50000);
   assert.equal(totalItems(items), 23800 + 50000);
+});
+
+test('ganancia: ventas menos costo de compras y gastos, sin contar dos veces el pago al proveedor', async () => {
+  const { ganancia } = await import('../lib/caja.ts');
+  const movs = [
+    { tipo: 'ingreso' as const, categoria: 'ventas', valor: 1000000, metodo: 'efectivo', fecha: '2027-01-04' },
+    { tipo: 'gasto' as const, categoria: 'arriendo', valor: 200000, metodo: 'transferencia', fecha: '2027-01-04' },
+    { tipo: 'gasto' as const, categoria: 'Compras', valor: 300000, metodo: 'transferencia', fecha: '2027-01-04', origen: 'compra' },
+  ];
+  const compras = [
+    { total: 400000, categoria: 'mercancia', estado: 'recibida', proveedor: { nombre: 'Carnes' } },
+    { total: 50000, categoria: 'gasto', estado: 'recibida', proveedor: { nombre: 'Aseo' } },
+    { total: 999999, categoria: 'mercancia', estado: 'anulada', proveedor: { nombre: 'Carnes' } },
+  ];
+  const g = ganancia(movs, compras);
+  assert.equal(g.totalCosto, 400000);
+  assert.equal(g.utilidadBruta, 600000);
+  assert.equal(g.totalGastos, 250000);
+  assert.equal(g.utilidad, 350000);
+  assert.equal(g.margen, 35);
 });

@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { guardia, sedesDe } from '@/lib/guardia';
-import { efectivoEsperado, estadoResultados, saldoCuenta, type Movimiento } from '@/lib/caja';
+import { efectivoEsperado, ganancia, saldoCuenta, type Compra, type Movimiento } from '@/lib/caja';
 import { saldo } from '@/lib/contratos';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
@@ -177,8 +177,13 @@ export default async function Caja({ params, searchParams }: { params: Promise<{
   async function Resultados() {
     const [a, m] = mes.split('-').map(Number);
     const fin = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
-    const { data: movs } = await sb.from('movimientos_caja').select('tipo, categoria, valor, metodo, fecha').eq('negocio_id', id).gte('fecha', `${mes}-01`).lte('fecha', fin);
-    const r = estadoResultados((movs ?? []) as Movimiento[]);
+    const conCompras = modulos.has('proveedores');
+    const [{ data: movs }, { data: compras }] = await Promise.all([
+      sb.from('movimientos_caja').select('tipo, categoria, valor, metodo, fecha, origen').eq('negocio_id', id).gte('fecha', `${mes}-01`).lte('fecha', fin),
+      conCompras ? sb.from('compras').select('total, categoria, estado, proveedor:proveedores(nombre)').eq('negocio_id', id).gte('fecha', `${mes}-01`).lte('fecha', fin) : Promise.resolve({ data: [] }),
+    ]);
+    // Con Proveedores y compras, el costo sale de las compras registradas; sin el módulo, de los gastos de caja
+    const r = ganancia(((movs ?? []) as Movimiento[]).map((m) => (conCompras ? m : { ...m, origen: null })), (compras ?? []) as unknown as Compra[]);
     const fila = (k: string, x: number) => <tr key={k} className="border-t border-borde"><td className="py-1.5">{k}</td><td className="text-right">{pesos(x)}</td></tr>;
     return (<>
       <form className="no-print flex gap-2"><input type="hidden" name="v" value="resultados" /><input type="month" name="mes" defaultValue={mes} className="campo w-44" /><button className="boton boton-linea">Ver</button><Imprimir texto="Descargar PDF" /></form>
@@ -186,12 +191,17 @@ export default async function Caja({ params, searchParams }: { params: Promise<{
         <h2 className="text-2xl">Estado de resultados · {mes}</h2>
         <table className="mt-4 w-full text-sm"><tbody>
           <tr><td className="pt-2 font-semibold">Ingresos</td><td /></tr>{Object.entries(r.ingresos).map(([k, x]) => fila(k, x))}
-          <tr className="border-t-2 border-texto font-semibold"><td className="py-1.5">Total ingresos</td><td className="text-right">{pesos(r.totalIngresos)}</td></tr>
+          <tr className="border-t-2 border-texto font-semibold"><td className="py-1.5">Total ventas e ingresos</td><td className="text-right">{pesos(r.totalIngresos)}</td></tr>
+          {conCompras && <>
+            <tr><td className="pt-4 font-semibold">Costo de lo comprado para vender</td><td /></tr>{Object.entries(r.costo).map(([k, x]) => fila(k, x))}
+            <tr className="border-t-2 border-texto font-semibold"><td className="py-1.5">Total costo</td><td className="text-right">{pesos(r.totalCosto)}</td></tr>
+            <tr className="border-t-2 border-texto font-semibold"><td className="py-2">Ganancia bruta</td><td className={`text-right ${r.utilidadBruta < 0 ? 'text-red-500' : ''}`}>{pesos(r.utilidadBruta)} ({r.margenBruto} %)</td></tr>
+          </>}
           <tr><td className="pt-4 font-semibold">Gastos</td><td /></tr>{Object.entries(r.gastos).map(([k, x]) => fila(k, x))}
           <tr className="border-t-2 border-texto font-semibold"><td className="py-1.5">Total gastos</td><td className="text-right">{pesos(r.totalGastos)}</td></tr>
-          <tr className="border-t-2 border-texto text-lg font-semibold"><td className="py-2">Utilidad</td><td className={`text-right ${r.utilidad < 0 ? 'text-red-500' : 'text-exito'}`}>{pesos(r.utilidad)} ({r.margen} %)</td></tr>
+          <tr className="border-t-2 border-texto text-lg font-semibold"><td className="py-2">{conCompras ? 'Ganancia neta' : 'Utilidad'}</td><td className={`text-right ${r.utilidad < 0 ? 'text-red-500' : 'text-exito'}`}>{pesos(r.utilidad)} ({r.margen} %)</td></tr>
         </tbody></table>
-        <p className="mt-3 text-xs text-suave">Con base en los movimientos registrados en caja. No reemplaza la contabilidad formal.</p>
+        <p className="mt-3 text-xs text-suave">Con base en los movimientos de caja{conCompras ? ' y las compras registradas en Proveedores (por su fecha y valor total, pagadas o no; los pagos a proveedores no se restan dos veces)' : ''}. No reemplaza la contabilidad formal.</p>
       </section>
     </>);
   }
