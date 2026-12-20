@@ -1,74 +1,51 @@
 // Planes comerciales de NBC. Precios en pesos colombianos antes de IVA.
-export type Plan = 'responde' | 'vende' | 'crece';
+// Solo hay dos planes. Todo lo demás se vende aparte como módulo (lib/modulos.ts).
+export type Plan = 'responde' | 'crece';
 export const IVA = 0.19;
 
-export type Indicador = { clave: string; nombre: string; detalle: string; desde: Plan };
+export type Indicador = { clave: string; nombre: string; detalle: string; desde: Plan; modulo?: 'pauta' };
 
 export const PLANES: Record<Plan, {
   nombre: string; para: string; equipo: string;
   mensualidad: number; implementacion: number; diasImplementacion: string;
   conversaciones: number; minutosVoz: number; usuarios: number; indicadores: number;
   respuestaSoporte: string; cambiosMes: number; extraConversacion: number;
+  /** Módulos que ya vienen en el plan, sin costo adicional */
+  modulos: string[];
   incluye: string[];
 }> = {
   responde: {
-    nombre: 'Responde', para: 'Para el emprendedor que empieza', equipo: 'Trabajas solo tú',
-    mensualidad: 149000, implementacion: 490000, diasImplementacion: '3 días hábiles',
-    conversaciones: 500, minutosVoz: 60, usuarios: 1, indicadores: 4,
+    nombre: 'Responde', para: 'El CRM con IA para empezar', equipo: 'Para el emprendedor y su equipo pequeño',
+    mensualidad: 150000, implementacion: 490000, diasImplementacion: '3 días hábiles',
+    conversaciones: 500, minutosVoz: 60, usuarios: 2, indicadores: 4,
     respuestaSoporte: '1 día hábil', cambiosMes: 1, extraConversacion: 250,
+    modulos: [],
     incluye: [
       'Implementación hecha por nuestro equipo técnico en unos 3 días hábiles',
-      'Agente de IA en tu WhatsApp oficial, con tu mismo número',
-      'Ya viene entrenado en neuroventas y persuasión',
+      'IA en tu WhatsApp oficial, Instagram y Messenger, entrenada en neuroventas',
       'Conoce tu negocio: datos, catálogo, precios y preguntas frecuentes',
-      'Responde al instante, de día y de noche',
-      'Entiende notas de voz y responde con voz natural (60 min al mes)',
-      '500 conversaciones al mes',
-      'CRM que guarda cada cliente, lo que preguntó y qué tan listo está para comprar',
-      'Te pasa la conversación cuando el cliente pide hablar contigo',
+      'Responde al instante, de día y de noche, y entiende notas de voz (60 min de voz al mes)',
+      'CRM que clasifica a cada cliente por temperatura y te lo pasa cuando hace falta una persona',
+      '500 conversaciones al mes y hasta 2 usuarios',
       'Reporte automático de resultados por WhatsApp cada 15 días',
-      'Soporte técnico por WhatsApp (respuesta en 1 día hábil) y 1 cambio de información al mes',
+      'Soporte técnico por WhatsApp (1 día hábil) y 1 cambio de información al mes',
       'Aviso de privacidad y autorización de datos (Ley 1581)',
     ],
   },
-  vende: {
-    nombre: 'Vende', para: 'Para el negocio que ya vende y tiene equipo pequeño', equipo: 'De 2 a 5 personas',
-    mensualidad: 299000, implementacion: 890000, diasImplementacion: '5 días hábiles',
-    conversaciones: 1000, minutosVoz: 120, usuarios: 3, indicadores: 8,
-    respuestaSoporte: '8 horas hábiles', cambiosMes: 2, extraConversacion: 250,
-    incluye: [
-      'Implementación hecha por nuestro equipo técnico en unos 5 días hábiles',
-      'Agente de IA en tu WhatsApp oficial, entrenado en neuroventas y persuasión',
-      'También atiende Instagram y Messenger',
-      'Entiende notas de voz y responde con voz natural (120 min al mes)',
-      '1.000 conversaciones al mes',
-      'Agenda citas y envía el enlace de pago dentro del chat',
-      'Seguimiento automático a quien no respondió (24 horas, 3 días, 7 días)',
-      'Remarketing a tus clientes según su etapa',
-      'CRM con embudo de ventas y hasta 3 usuarios',
-      'Tablero con 8 indicadores, incluidas las objeciones de tus clientes',
-      'Alertas al celular cuando llega un cliente caliente',
-      'Soporte técnico por WhatsApp (8 horas hábiles) y 2 cambios de información al mes',
-    ],
-  },
   crece: {
-    nombre: 'Crece', para: 'Para la empresa mediana con equipo de ventas', equipo: 'De 6 a 50 personas',
-    mensualidad: 890000, implementacion: 1890000, diasImplementacion: '8 días hábiles',
-    conversaciones: 2000, minutosVoz: 300, usuarios: 5, indicadores: 12,
+    nombre: 'Crece', para: 'Responde + inventario y agenda', equipo: 'Para el negocio que vende productos o citas',
+    mensualidad: 300000, implementacion: 1000000, diasImplementacion: '6 días hábiles',
+    conversaciones: 1000, minutosVoz: 120, usuarios: 5, indicadores: 8,
     respuestaSoporte: '4 horas hábiles', cambiosMes: 4, extraConversacion: 200,
+    modulos: ['inventario', 'agenda'],
     incluye: [
-      'Implementación hecha por nuestro equipo técnico en unos 8 días hábiles',
-      'Reunión de arranque con Neuro Business Center (60 min): metas, tablero y plan de trabajo',
-      'Agente de IA en WhatsApp, Instagram y Messenger, entrenado en neuroventas',
-      'Responde al instante y con voz natural (300 min al mes)',
-      '2.000 conversaciones al mes',
-      'Agenda y enlace de pago dentro del chat',
-      'Seguimiento y remarketing automáticos por etapa',
-      'CRM con embudo de ventas y hasta 5 usuarios',
-      'Cada cliente queda marcado con el anuncio que lo trajo',
-      'Tablero con 12 indicadores, incluidos costo por venta y retorno de la pauta',
-      'Incluye Canva Pro, Claude Pro y Higgsfield (1 usuario cada uno)',
-      'Reunión mensual de resultados con Neuro Business Center (45 min)',
+      'Todo lo de Responde',
+      'Inventario y disponibilidad: por sede, agenda de cada artículo, traslados, mantenimiento y catálogo público',
+      'Agenda y citas: agendamiento en línea conectado a la IA, primeras visitas, llegada con QR y recordatorios',
+      'La IA consulta tu inventario y tus horarios libres antes de responder',
+      '1.000 conversaciones al mes, 120 min de voz y hasta 5 usuarios',
+      'Tablero con 8 indicadores, incluidas las objeciones de tus clientes',
+      'Soporte técnico por WhatsApp (4 horas hábiles) y 4 cambios de información al mes',
     ],
   },
 };
@@ -78,17 +55,17 @@ export const INDICADORES: Indicador[] = [
   { clave: 'conversaciones', nombre: 'Conversaciones atendidas', detalle: 'Por día y por horario, incluidas las de la noche.', desde: 'responde' },
   { clave: 'temperatura', nombre: 'Clientes por temperatura', detalle: 'Fríos, tibios y calientes, según lo que preguntan.', desde: 'responde' },
   { clave: 'ventas', nombre: 'Ventas cerradas', detalle: 'Por el agente y las que pasó a una persona.', desde: 'responde' },
-  { clave: 'conversion', nombre: 'Tasa de conversión', detalle: 'De cada 100 personas que escriben, cuántas compran.', desde: 'vende' },
-  { clave: 'objeciones', nombre: 'Motivos de no compra', detalle: 'Precio, tiempo, "lo voy a pensar": las objeciones reales.', desde: 'vende' },
-  { clave: 'recuperados', nombre: 'Clientes recuperados', detalle: 'Ventas que llegaron gracias al seguimiento automático.', desde: 'vende' },
-  { clave: 'recompra', nombre: 'Clientes que vuelven', detalle: 'Recompra y clientes frecuentes en el mes.', desde: 'vende' },
-  { clave: 'costo_interesado', nombre: 'Costo por cliente interesado', detalle: 'Cuánto pagas en pauta por cada persona que escribe.', desde: 'crece' },
-  { clave: 'costo_venta', nombre: 'Costo por venta', detalle: 'Cuánto pagas en pauta por cada venta cerrada.', desde: 'crece' },
-  { clave: 'roas', nombre: 'Retorno de la pauta', detalle: 'Cuántos pesos vendes por cada peso invertido.', desde: 'crece' },
-  { clave: 'mejor_anuncio', nombre: 'Mejor anuncio', detalle: 'El creativo que más ventas trae, para repetirlo.', desde: 'crece' },
+  { clave: 'conversion', nombre: 'Tasa de conversión', detalle: 'De cada 100 personas que escriben, cuántas compran.', desde: 'crece' },
+  { clave: 'objeciones', nombre: 'Motivos de no compra', detalle: 'Precio, tiempo, "lo voy a pensar": las objeciones reales.', desde: 'crece' },
+  { clave: 'recuperados', nombre: 'Clientes recuperados', detalle: 'Ventas que llegaron gracias al seguimiento automático.', desde: 'crece' },
+  { clave: 'recompra', nombre: 'Clientes que vuelven', detalle: 'Recompra y clientes frecuentes en el mes.', desde: 'crece' },
+  { clave: 'costo_interesado', nombre: 'Costo por cliente interesado', detalle: 'Cuánto pagas en pauta por cada persona que escribe.', desde: 'responde', modulo: 'pauta' },
+  { clave: 'costo_venta', nombre: 'Costo por venta', detalle: 'Cuánto pagas en pauta por cada venta cerrada.', desde: 'responde', modulo: 'pauta' },
+  { clave: 'roas', nombre: 'Retorno de la pauta', detalle: 'Cuántos pesos vendes por cada peso invertido.', desde: 'responde', modulo: 'pauta' },
+  { clave: 'mejor_anuncio', nombre: 'Mejor anuncio', detalle: 'El creativo que más ventas trae, para repetirlo.', desde: 'responde', modulo: 'pauta' },
 ];
 
-const ORDEN: Plan[] = ['responde', 'vende', 'crece'];
+const ORDEN: Plan[] = ['responde', 'crece'];
 export const incluyePlan = (plan: Plan, desde: Plan) => ORDEN.indexOf(plan) >= ORDEN.indexOf(desde);
 export const conIva = (v: number) => Math.round(v * (1 + IVA));
 export const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-CO');

@@ -1,11 +1,12 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { permiso } from '@/lib/api';
+import { conModulo } from '@/lib/api';
+import type { Modulo } from '@/lib/modulos';
 import { admin } from '@/lib/supabase';
 
-async function negocioSuperior(id: string) {
-  const p = await permiso(id);
-  if (!p || p.negocio.plan === 'responde') throw new Error('Disponible en los planes Vende y Crece');
+async function negocioSuperior(id: string, modulo: Modulo = 'agenda') {
+  const p = await conModulo(id, modulo);
+  if (!p) throw new Error('Activa el módulo para usar esta integración');
   return p;
 }
 
@@ -24,7 +25,7 @@ export async function desconectarGoogle(id: string) {
 }
 
 export async function guardarPasarela(id: string, f: FormData) {
-  await negocioSuperior(id);
+  await negocioSuperior(id, 'pagos');
   const pasarela = String(f.get('pasarela') || '');
   const cambios: Record<string, string | null> = { pasarela: ['wompi', 'bold', 'mercadopago'].includes(pasarela) ? pasarela : null };
   // Las llaves solo se escriben; nunca se vuelven a mostrar en el panel

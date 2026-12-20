@@ -1,4 +1,4 @@
-// Remarketing por etapa (Vende y Crece): plantilla aprobada de WhatsApp a quien autorizó lo comercial.
+// Remarketing por etapa (módulo de remarketing): plantilla aprobada de WhatsApp a quien autorizó lo comercial.
 import { admin } from './supabase';
 import { canalDeContacto } from './procesar';
 

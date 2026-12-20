@@ -2,12 +2,13 @@ import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import Autodiagnostico from '@/components/Autodiagnostico';
 import { PLANES, INDICADORES, conIva, pesos, type Plan } from '@/lib/planes';
+import { LISTA_MODULOS, MODULOS, SEDE_ADICIONAL } from '@/lib/modulos';
 
 const COSTOS: Record<Plan, { filas: [string, string][]; nota: string }> = {
   responde: { filas: [['Mensajes de WhatsApp a Meta', '$0 a $10.000/mes'], ['Conversaciones extra', '$250 c/u']], nota: 'Normalmente, menos de $10.000 al mes.' },
-  vende: { filas: [['Mensajes de WhatsApp a Meta, incluido el seguimiento', '$20.000 a $40.000/mes'], ['Comisión de la pasarela por venta con tarjeta (Wompi)', '2,65 % + $700 + IVA'], ['Conversaciones extra', '$250 c/u']], nota: 'Normalmente, entre $20.000 y $40.000 al mes, más la comisión de cada venta con tarjeta.' },
-  crece: { filas: [['Inversión en pauta, pagada directo a Meta', 'Desde $600.000/mes + IVA'], ['Mensajes de WhatsApp a Meta', '$50.000 a $90.000/mes'], ['Comisión de la pasarela por venta con tarjeta', '2,65 % + $700 + IVA'], ['Conversaciones extra', '$200 c/u']], nota: 'Sin contar la pauta, normalmente entre $50.000 y $90.000 al mes.' },
+  crece: { filas: [['Mensajes de WhatsApp a Meta, incluidos recordatorios de citas', '$10.000 a $30.000/mes'], ['Conversaciones extra', '$200 c/u']], nota: 'Normalmente, entre $10.000 y $30.000 al mes.' },
 };
+const GRUPOS = ['Ventas', 'Operación', 'Administración', 'Crecimiento'] as const;
 
 const PASOS = [
   ['Tú, unos 30 minutos', 'Llenas el formulario guiado', 'Tu negocio, catálogo con precios, cómo vendes, preguntas frecuentes, objeciones y qué no debe decir el agente.'],
@@ -25,6 +26,7 @@ export default function Inicio() {
           <span className="font-serif text-xl">Neuro Business Center</span>
           <nav className="flex items-center gap-4 text-sm">
             <a href="#planes" className="hidden text-suave sm:inline">Planes</a>
+            <a href="#modulos" className="hidden text-suave sm:inline">Módulos</a>
             <a href="#diagnostico" className="hidden text-suave sm:inline">¿Qué plan necesito?</a>
             {DEMO && <Link prefetch={false} href="/demo/cliente" className="boton boton-primario py-1.5">Ver la demo</Link>}
             <Link href="/entrar" className="boton boton-linea py-1.5">Entrar</Link>
@@ -35,7 +37,7 @@ export default function Inicio() {
       <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
         <div>
           <h1 className="text-5xl leading-tight md:text-6xl">Tu negocio responde en segundos. <em className="pr-2 text-primario">Tú</em> te dedicas a atraer clientes.</h1>
-          <p className="mt-6 text-lg text-suave">Un agente de inteligencia artificial en WhatsApp que ya viene entrenado en neuroventas. Nosotros lo dejamos configurado con la información de tu negocio y él responde de día y de noche, entiende y envía notas de voz, hace seguimiento y guarda cada cliente en un CRM con su tablero de resultados.</p>
+          <p className="mt-6 text-lg text-suave">Un CRM con inteligencia artificial en WhatsApp, Instagram y Messenger que ya viene entrenado en neuroventas. Responde de día y de noche, entiende notas de voz y clasifica a cada cliente. Cuando lo necesites, le sumas módulos para tu operación: inventario, agenda, contratos, caja, facturación electrónica, nómina y más.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#planes" className="boton boton-primario">Ver planes</a>
             <a href="#diagnostico" className="boton boton-linea">¿Qué plan necesito?</a>
@@ -60,9 +62,9 @@ export default function Inicio() {
       </section>
 
       <section id="planes" className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="text-4xl md:text-5xl">Tres planes según el tamaño de tu negocio</h2>
-        <p className="mt-3 max-w-3xl text-suave">Empiezas donde está tu negocio hoy y subes de plan cuando lo necesites, sin perder tus datos. Todo es digital: nosotros hacemos la implementación y tú solo llenas un formulario guiado de unos 30 minutos. Precios en pesos colombianos con IVA del 19 % incluido; debajo de cada uno ves el valor antes de IVA y el IVA.</p>
-        <div className="mt-10 grid gap-6 lg:grid-cols-3">
+        <h2 className="text-4xl md:text-5xl">Dos planes para empezar y los módulos que necesites</h2>
+        <p className="mt-3 max-w-3xl text-suave">Empiezas con el CRM con IA y agregas módulos cuando los necesites, sin perder tus datos. Todo es digital: nosotros hacemos la implementación y tú solo llenas un formulario guiado de unos 30 minutos. Precios en pesos colombianos con IVA del 19 % incluido; debajo de cada uno ves el valor antes de IVA y el IVA.</p>
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
           {planes.map(([id, p]) => (
             <article key={id} className="tarjeta flex flex-col p-6">
               <p className="text-sm text-primario-oscuro">{p.para}</p>
@@ -75,7 +77,6 @@ export default function Inicio() {
               <ul className="mt-2 flex-1 space-y-2 text-sm">
                 {p.incluye.map((x) => <li key={x} className="flex gap-2"><span className="text-primario">✓</span>{x}</li>)}
               </ul>
-              {id === 'crece' && <p className="mt-4 text-xs text-suave">No incluye crear los anuncios, publicarlos ni administrar la pauta: eso lo hace tu equipo con las herramientas y los videos guía.</p>}
               <div className="mt-5 rounded-xl bg-crema p-4 text-sm text-texto">
                 <p className="font-semibold">Costos aparte, a tu nombre</p>
                 {COSTOS[id].filas.map(([a, b]) => <p key={a} className="mt-1 flex justify-between gap-3 border-b border-black/10 pb-1"><span className="opacity-75">{a}</span><span className="whitespace-nowrap font-medium">{b}</span></p>)}
@@ -86,15 +87,28 @@ export default function Inicio() {
         </div>
       </section>
 
-      <section id="diagnostico" className="mx-auto grid max-w-6xl gap-6 px-5 py-10 lg:grid-cols-2">
+      <section id="modulos" className="mx-auto max-w-6xl px-5 py-16">
+        <h2 className="text-4xl md:text-5xl">Módulos para tu operación</h2>
+        <p className="mt-3 max-w-3xl text-suave">Cada módulo cuesta {pesos(50000)} o {pesos(75000)} al mes antes de IVA, más una implementación corta. Todos trabajan con los mismos clientes, sedes y equipo, y la IA usa su información para responder. Sede adicional: {pesos(SEDE_ADICIONAL)} al mes.</p>
+        {GRUPOS.map((g) => (
+          <div key={g} className="mt-8">
+            <h3 className="text-2xl">{g}</h3>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g).map((m) => (
+                <div key={m} className="tarjeta p-5">
+                  <h4 className="text-lg font-semibold">{MODULOS[m].nombre}</h4>
+                  <p className="mt-1 text-sm text-suave">{MODULOS[m].incluye}.</p>
+                  <p className="mt-3 text-sm">{PLANES.crece.modulos.includes(m) ? <span className="chip mr-2">Incluido en Crece</span> : null}{MODULOS[m].mensual == null ? 'Se cotiza' : <><b>{pesos(conIva(MODULOS[m].mensual!))}</b>/mes con IVA</>}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="mt-6 text-sm text-suave">Ejemplo: Crece + Contratos y firma + Caja y finanzas = {pesos(PLANES.crece.implementacion + (MODULOS.contratos.implementacion ?? 0) + (MODULOS.caja.implementacion ?? 0))} de implementación y {pesos(PLANES.crece.mensualidad + (MODULOS.contratos.mensual ?? 0) + (MODULOS.caja.mensual ?? 0))} al mes, antes de IVA.</p>
+      </section>
+
+      <section id="diagnostico" className="mx-auto max-w-3xl px-5 py-10">
         <Autodiagnostico />
-        <div className="tarjeta p-6 md:p-8">
-          <h2 className="text-3xl md:text-4xl">¿Tienes una empresa más grande?</h2>
-          <p className="mt-3 text-suave">Nuestro aliado tecnológico tiene una solución integral para la operación completa de tu empresa. Te conectamos con él.</p>
-          <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">
-            {['Inventario', 'Facturación electrónica', 'CRM empresarial', 'Chatbot integrado', 'Implementación a la medida'].map((x) => <li key={x}><span className="text-primario">✓</span> {x}</li>)}
-          </ul>
-        </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">
@@ -116,12 +130,12 @@ export default function Inicio() {
             <tbody>
               {planes.map(([id, p]) => (
                 <tr key={id} className="border-t border-borde"><td className="py-3 font-serif text-xl">{p.nombre}</td><td>{p.respuestaSoporte}</td><td>{p.cambiosMes} al mes</td>
-                  <td>{id === 'crece' ? 'Reporte automático cada 15 días, reunión de arranque (60 min) y reunión individual mensual de resultados con Neuro Business Center (45 min)' : 'Reporte automático de resultados por WhatsApp cada 15 días'}</td></tr>
+                  <td>Reporte automático de resultados por WhatsApp cada 15 días</td></tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-4 text-sm text-suave">Cambios sencillos, como precios u horarios, los puedes hacer tú mismo en el panel cuando quieras.</p>
+        <p className="mt-4 text-sm text-suave">Los módulos tienen el soporte de tu plan. Cambios sencillos, como precios u horarios, los puedes hacer tú mismo en el panel. No se incluyen la capacitación de personal nuevo, la carga de datos después de la implementación ni los cambios a la medida: se cobran a $60.000 la hora.</p>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">
@@ -129,7 +143,7 @@ export default function Inicio() {
         <p className="mt-3 text-suave">El CRM empieza a guardar datos desde la primera conversación.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {INDICADORES.map((i) => (
-            <div key={i.clave} className="tarjeta p-5"><span className="chip">Desde {PLANES[i.desde].nombre}</span><h3 className="mt-3 text-2xl">{i.nombre}</h3><p className="mt-1 text-sm text-suave">{i.detalle}</p></div>
+            <div key={i.clave} className="tarjeta p-5"><span className="chip">{i.modulo ? 'Módulo de pauta' : `Desde ${PLANES[i.desde].nombre}`}</span><h3 className="mt-3 text-2xl">{i.nombre}</h3><p className="mt-1 text-sm text-suave">{i.detalle}</p></div>
           ))}
         </div>
       </section>

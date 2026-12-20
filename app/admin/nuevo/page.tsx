@@ -1,6 +1,7 @@
 import { crearNegocio } from '../acciones';
 import { PLANES } from '@/lib/planes';
 import { SECTORES } from '@/lib/formulario';
+import { LISTA_MODULOS, MODULOS } from '@/lib/modulos';
 
 export default function Nuevo() {
   return (
@@ -10,6 +11,8 @@ export default function Nuevo() {
       <label className="block"><span className="etiqueta">Nombre del negocio</span><input name="nombre" required className="campo mt-1" /></label>
       <label className="block"><span className="etiqueta">Plan</span><select name="plan" className="campo mt-1">{Object.entries(PLANES).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>
       <label className="block"><span className="etiqueta">Sector</span><select name="sector" className="campo mt-1">{SECTORES.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
+      <fieldset><legend className="etiqueta">Módulos aparte (Crece ya trae inventario y agenda)</legend>
+        <div className="mt-1 grid grid-cols-2 gap-1 text-sm">{LISTA_MODULOS.map((m) => <label key={m} className="flex gap-1.5"><input type="checkbox" name="modulos" value={m} />{MODULOS[m].nombre}</label>)}</div></fieldset>
       <label className="block"><span className="etiqueta">Correo del dueño</span><input name="correo" type="email" className="campo mt-1" /></label>
       <button className="boton boton-primario">Crear y enviar acceso</button>
     </form>

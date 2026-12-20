@@ -1,7 +1,9 @@
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { permiso } from '@/lib/api';
-import { admin, usuario } from '@/lib/supabase';
+import { conModulo } from '@/lib/api';
+import { guardia } from '@/lib/guardia';
+import SinModulo from '@/components/SinModulo';
+import { admin } from '@/lib/supabase';
 import { destinatarios, enviarCampana, respuestasCampana, type Filtro } from '@/lib/campanas';
 
 const ETAPAS = ['conversando', 'interesado', 'negociando', 'ganado', 'perdido'];
@@ -9,8 +11,8 @@ const TEMPS = ['caliente', 'tibio', 'frio'];
 
 async function crear(negocioId: string, f: FormData) {
   'use server';
-  const p = await permiso(negocioId);
-  if (!p || p.negocio.plan === 'responde') return;
+  const p = await conModulo(negocioId, 'remarketing');
+  if (!p) return;
   const filtro: Filtro = { etapas: f.getAll('etapas').map(String), temperaturas: f.getAll('temperaturas').map(String), dias_sin_hablar: Number(f.get('dias')) || undefined };
   await p.sb.from('campanas').insert({ negocio_id: negocioId, nombre: String(f.get('nombre') || 'Campaña'), plantilla: String(f.get('plantilla') || ''), filtro });
   revalidatePath(`/panel/${negocioId}/campanas`);
@@ -18,8 +20,8 @@ async function crear(negocioId: string, f: FormData) {
 
 async function enviar(negocioId: string, campanaId: string) {
   'use server';
-  const p = await permiso(negocioId);
-  if (!p || p.negocio.plan === 'responde') return;
+  const p = await conModulo(negocioId, 'remarketing');
+  if (!p) return;
   const { data: c } = await p.sb.from('campanas').select('id').eq('id', campanaId).eq('negocio_id', negocioId).maybeSingle();
   if (c) after(() => enviarCampana(admin(), c.id).then(() => undefined)); // se envía en segundo plano
   revalidatePath(`/panel/${negocioId}/campanas`);
@@ -27,9 +29,8 @@ async function enviar(negocioId: string, campanaId: string) {
 
 export default async function Campanas({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sb = await usuario();
-  const { data: n } = await sb.from('negocios').select('plan').eq('id', id).single();
-  if (n?.plan === 'responde') return <div className="tarjeta max-w-2xl p-6"><h1 className="text-3xl">Remarketing</h1><p className="mt-3 text-suave">El remarketing por etapa viene en los planes Vende y Crece.</p></div>;
+  const { sb, activo } = await guardia(id, 'remarketing');
+  if (!activo) return <SinModulo negocioId={id} modulo="remarketing" />;
   const { data: campanas } = await sb.from('campanas').select('*').eq('negocio_id', id).order('created_at', { ascending: false });
   const filas = await Promise.all((campanas ?? []).map(async (c) => ({
     ...c, alcance: c.enviada_at ? c.enviados : (await destinatarios(sb, id, c.filtro as Filtro)).count ?? 0,

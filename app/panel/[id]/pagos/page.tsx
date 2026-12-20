@@ -1,8 +1,10 @@
 import { usuario } from '@/lib/supabase';
 import { PLANES, conIva, pesos, type Plan } from '@/lib/planes';
 import { DIAS_CARTERA } from '@/lib/facturacion';
+import { mensualidad } from '@/lib/modulos';
+import Link from 'next/link';
 
-const CONCEPTO: Record<string, string> = { implementacion: 'Implementación', mensualidad: 'Mensualidad', extras: 'Conversaciones extra' };
+const CONCEPTO: Record<string, string> = { implementacion: 'Implementación', mensualidad: 'Mensualidad', extras: 'Extras', modulo: 'Implementación de módulo' };
 
 // Mi plan: lo que incluye, el consumo del mes y las facturas con su enlace de pago
 export default async function MiPlan({ params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +13,11 @@ export default async function MiPlan({ params }: { params: Promise<{ id: string 
   const { data: n } = await sb.from('negocios').select('plan, pausado_por_cartera').eq('id', id).single();
   if (!n) return null;
   const plan = PLANES[n.plan as Plan];
+  const [{ data: mods }, { count: sedes }] = await Promise.all([
+    sb.from('negocio_modulos').select('modulo, activo, precio_mensual, precio_implementacion').eq('negocio_id', id),
+    sb.from('sedes').select('id', { count: 'exact', head: true }).eq('negocio_id', id).eq('activa', true),
+  ]);
+  const men = mensualidad(n.plan as Plan, mods ?? [], sedes ?? 1);
   const inicio = new Date(); inicio.setDate(1); inicio.setHours(0, 0, 0, 0);
   const { data: cons } = await sb.from('consumo').select('tipo, cantidad').eq('negocio_id', id).gte('created_at', inicio.toISOString()).in('tipo', ['conversacion', 'voz_tts_car']);
   const suma = (t: string) => (cons ?? []).filter((c) => c.tipo === t).reduce((s, c) => s + Number(c.cantidad), 0);
@@ -21,7 +28,9 @@ export default async function MiPlan({ params }: { params: Promise<{ id: string 
       <h1 className="text-3xl">Mi plan: {plan.nombre}</h1>
       {n.pausado_por_cartera && <p className="tarjeta border-red-400/40 p-4 text-sm text-red-200">Tu agente está en pausa porque hay una factura con más de {DIAS_CARTERA} días sin pagar. Se reactiva solo apenas se confirme el pago.</p>}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="tarjeta p-5"><p className="etiqueta">Mensualidad</p><p className="text-2xl">{pesos(conIva(plan.mensualidad))}</p><p className="text-xs text-suave">{pesos(plan.mensualidad)} + IVA</p></div>
+        <div className="tarjeta p-5"><p className="etiqueta">Mensualidad</p><p className="text-2xl">{pesos(conIva(men.total))}</p><p className="text-xs text-suave">{pesos(men.total)} + IVA</p>
+          <ul className="mt-2 space-y-0.5 text-xs text-suave">{men.lineas.map((l) => <li key={l.clave} className="flex justify-between gap-2"><span>{l.concepto}</span><span>{pesos(l.valor)}</span></li>)}</ul>
+          <Link href={`/panel/${id}/modulos`} className="mt-2 inline-block text-xs underline">Agregar módulos</Link></div>
         <div className="tarjeta p-5"><p className="etiqueta">Conversaciones este mes</p><p className="text-2xl">{conv} / {plan.conversaciones}</p>
           <div className="mt-2 h-1.5 rounded bg-borde"><div className="h-1.5 rounded bg-primario" style={{ width: `${Math.min(100, (conv / plan.conversaciones) * 100)}%` }} /></div>
           {conv > plan.conversaciones && <p className="mt-1 text-xs text-suave">{conv - plan.conversaciones} extra a {pesos(plan.extraConversacion)} c/u</p>}</div>

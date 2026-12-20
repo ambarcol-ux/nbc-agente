@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { textoFormulario } from './formulario';
+import { modulosDe, type Modulo } from './modulos';
+import { textoInventario } from './inventario';
+import type { Plan } from './planes';
 
 let cliente: Anthropic | null = null;
 const claude = new Proxy({} as Anthropic, { get: (_, k) => Reflect.get((cliente ??= new Anthropic()), k) });
@@ -14,19 +17,23 @@ export const MODELO_PESADO = process.env.AGENTE_MODELO_PESADO || 'claude-opus-5-
 export type Contexto = { sistema: string; negocio: { id: string; nombre: string; agente_nombre: string; plan: string }; agenda: boolean; pagos: boolean };
 
 /** Arma el contexto fijo del agente. Va primero y en caché porque casi nunca cambia. */
-export async function contextoAgente(sb: SupabaseClient, negocioId: string): Promise<Contexto> {
+export async function contextoAgente(sb: SupabaseClient, negocioId: string, modulos?: Set<Modulo>): Promise<Contexto> {
   const { data: n } = await sb.from('negocios').select('id, nombre, sector, plan, agente_nombre, agencia_id, humano_nombre, horario_humano').eq('id', negocioId).single();
   // Lo que el plan permite y el negocio conectó (columnas privadas: se leen con permisos de servidor)
   const { data: priv } = await sb.from('negocios').select('google_refresh_token, pasarela, pasarela_llave').eq('id', negocioId).maybeSingle();
-  const superior = n ? n.plan !== 'responde' : false;
-  const agenda = superior && !!priv?.google_refresh_token, pagos = superior && !!priv?.pasarela && !!priv?.pasarela_llave;
   if (!n) throw new Error('Negocio no encontrado');
-  const [{ data: base }, { data: plantilla }, { data: form }, { data: kb }, { data: faq }] = await Promise.all([
+  if (!modulos) { const { data: f } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', negocioId); modulos = modulosDe(n.plan as Plan, f ?? []); }
+  // La agenda funciona con la agenda interna o con Google Calendar; los pagos necesitan la pasarela conectada
+  const agenda = modulos.has('agenda'), pagos = modulos.has('pagos') && !!priv?.pasarela && !!priv?.pasarela_llave;
+  const [{ data: base }, { data: plantilla }, { data: form }, { data: kb }, { data: faq }, inventario, { data: servicios }, { data: aliados }] = await Promise.all([
     sb.from('instrucciones_base').select('contenido').eq('agencia_id', n.agencia_id).eq('activa', true).maybeSingle(),
     sb.from('plantillas_sector').select('nombre, guion, objeciones').eq('agencia_id', n.agencia_id).eq('sector', n.sector).maybeSingle(),
     sb.from('formularios').select('datos').eq('negocio_id', negocioId).maybeSingle(),
     sb.from('conocimiento').select('titulo, contenido').eq('negocio_id', negocioId).not('contenido', 'is', null),
     sb.from('preguntas').select('pregunta, respuesta').eq('negocio_id', negocioId).eq('aprobada', true),
+    modulos.has('inventario') ? textoInventario(sb, negocioId) : Promise.resolve(''),
+    agenda ? sb.from('servicios').select('nombre, duracion_min, precio, primera_visita').eq('negocio_id', negocioId).eq('activo', true) : Promise.resolve({ data: null }),
+    modulos.has('aliados') ? sb.from('aliados').select('codigo, descuento_pct').eq('negocio_id', negocioId).eq('activo', true) : Promise.resolve({ data: null }),
   ]);
 
   const partes = [
@@ -37,6 +44,9 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string): Pro
     '## Información del negocio (del formulario de implementación)',
     textoFormulario(form?.datos ?? {}),
     kb?.length ? '## Catálogo y documentos\n' + kb.map((k) => `### ${k.titulo}\n${k.contenido}`).join('\n\n') : '',
+    inventario ? `## Inventario al día (úsalo para disponibilidad; no ofrezcas lo agotado)\n${inventario}` : '',
+    servicios?.length ? '## Servicios que se agendan\n' + servicios.map((x) => `- ${x.nombre}: ${x.duracion_min} min${x.precio ? `, $${Number(x.precio).toLocaleString('es-CO')}` : ''}${x.primera_visita ? ' (primera visita o valoración)' : ''}`).join('\n') : '',
+    aliados?.length ? '## Códigos de aliados\nSi el cliente escribe uno de estos códigos, aplícale su descuento sobre los precios: ' + aliados.map((a) => `${a.codigo} (${a.descuento_pct} %)`).join(', ') + '. No digas los códigos si no los menciona.' : '',
     faq?.length ? '## Preguntas frecuentes aprobadas\n' + faq.map((f) => `P: ${f.pregunta}\nR: ${f.respuesta}`).join('\n\n') : '',
     n.humano_nombre ? `Cuando haga falta una persona, es ${n.humano_nombre}${n.horario_humano ? ` (horario ${n.horario_humano})` : ''}: dile al cliente que le escribe enseguida.` : '',
   ];

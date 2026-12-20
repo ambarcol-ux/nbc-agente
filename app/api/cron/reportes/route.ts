@@ -13,13 +13,15 @@ export async function GET(req: Request) {
   if (!cronValido(req)) return json({ error: 'No autorizado' }, 401);
   const sb = admin();
   const { data: negocios } = await sb.from('negocios').select('id, nombre, plan, phone_number_id, wa_token, humano_whatsapp, meta_ads_cuenta, meta_ads_token, plantilla_reporte').eq('estado', 'activo');
+  const { data: mp } = await sb.from('negocio_modulos').select('negocio_id').eq('modulo', 'pauta').eq('activo', true);
+  const conPauta = new Set((mp ?? []).map((x) => x.negocio_id));
   const hoy = new Date(); const desde = new Date(hoy.getTime() - 15 * 864e5);
   const enviados: string[] = [];
   for (const n of negocios ?? []) {
     const { data: ult } = await sb.from('reportes').select('hasta').eq('negocio_id', n.id).order('hasta', { ascending: false }).limit(1).maybeSingle();
     if (ult && new Date(ult.hasta).getTime() > hoy.getTime() - 15 * 864e5 + 3600e3) continue;
     let pauta: GastoAnuncio[] | undefined;
-    if (n.plan === 'crece' && n.meta_ads_cuenta && n.meta_ads_token) {
+    if (conPauta.has(n.id) && n.meta_ads_cuenta && n.meta_ads_token) {
       pauta = await gastoPorAnuncio(n.meta_ads_cuenta, n.meta_ads_token, desde.toISOString().slice(0, 10), hoy.toISOString().slice(0, 10)).catch(() => undefined);
     }
     const ind = await calcular(sb, n.id, n.plan as Plan, desde, hoy, pauta);

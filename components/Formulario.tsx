@@ -54,7 +54,7 @@ export default function Formulario({ negocioId, plan, sector, datosIniciales, pa
         <h2 className="text-3xl">{paso.titulo}</h2>
         <p className="text-sm text-suave">{paso.ayuda}</p>
         <div className="mt-6 space-y-5">
-          {paso.campos.filter((c) => !c.soloPlanes || c.soloPlanes.includes(plan as 'vende')).map((c) => (
+          {paso.campos.filter((c) => !c.soloPlanes || c.soloPlanes.includes(plan as 'crece')).map((c) => (
             <label key={c.id} className="block">
               <span className="font-medium">{c.etiqueta}{c.clave && <span className="text-primario"> *</span>}</span>
               <span className="block text-xs text-suave">Ejemplo: {ejemplo(c, sector)}</span>

@@ -49,9 +49,17 @@ h1, h2, h3 { font-family: var(--font-titulos), system-ui, sans-serif; font-weigh
 .boton-primario { background: var(--primario); color: #fff; }
 .boton-linea { border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); }
 .boton-linea:hover { background: var(--fondo); }
-.campo { width: 100%; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: .6rem; padding: .6rem .8rem; color: var(--texto); }
+@layer components { .campo { width: 100%; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: .6rem; padding: .6rem .8rem; color: var(--texto); } }
+@layer base { table th, table td { padding-right: .75rem; } table th { white-space: nowrap; font-weight: 500; } }
 .campo:focus { outline: 2px solid var(--primario-suave); border-color: var(--primario); }
 .etiqueta { font-size: .8rem; color: var(--suave); }
 .chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .15rem .65rem; font-size: .75rem; font-weight: 500; background: var(--primario-suave); color: var(--primario-oscuro); }
 .punto { display: inline-block; width: .5rem; height: .5rem; border-radius: 999px; }
 .font-serif { font-weight: 700; letter-spacing: -0.02em; }
+
+/* Impresión y PDF (contratos, nómina, estado de resultados) */
+@media print {
+  aside, header, .no-print { display: none !important; }
+  .lg\:pl-64 { padding-left: 0 !important; }
+  body { background: #fff !important; }
+}

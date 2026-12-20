@@ -7,7 +7,9 @@ import { vozATexto, textoAVoz } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
 import { costoUsd, SIN_SALDO } from './consumo-ia';
-import { horariosLibres, crearEvento, textoCorto, textoHora, type Agenda } from './agenda';
+import { libres, reservar, textoCorto, textoHora, type Agenda } from './agenda';
+import { modulosDe } from './modulos';
+import { registrarReferido, detectarCodigo } from './aliados';
 import { crearEnlace, referencia, type Pasarela } from './pagos';
 
 export const AVISO_VERSION = '2027-01';
@@ -78,7 +80,6 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
   const tipo: TipoCanal = objeto === 'instagram' ? 'instagram' : 'messenger';
   const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq(tipo === 'instagram' ? 'ig_id' : 'fb_page_id', entrada.id).maybeSingle<Negocio>();
   if (!negocio?.page_token) return;
-  if (negocio.plan === 'responde') return; // Instagram y Messenger son de Vende y Crece
   const canal = canalMeta(tipo, negocio.page_token);
   for (const ev of entrada.messaging) {
     const msg = ev.message;
@@ -173,22 +174,32 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   // 4. Si está con una persona, el agente no está activo o el servicio está pausado por cartera, no responde
   if (contacto.en_humano || !negocio.agente_activo || negocio.pausado_por_cartera) return;
 
+  const { data: filasMod } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', negocio.id);
+  const modulos = modulosDe(negocio.plan as Plan, filasMod ?? []);
+
+  // Aliados: si el cliente escribe el código de un aliado, queda como su referido
+  if (modulos.has('aliados') && texto && !contacto.aliado_id) {
+    const aliado = await detectarCodigo(sb, negocio.id, texto);
+    if (aliado) { await registrarReferido(sb, negocio.id, aliado.id, contacto.id, contacto.nombre ?? m.perfil ?? null); contacto.aliado_id = aliado.id; }
+  }
+
   // 5. Botones de la agenda: el cliente eligió un horario
-  if (boton?.startsWith('cita|') && negocio.google_refresh_token) {
+  if (boton?.startsWith('cita|') && modulos.has('agenda')) {
     const [, iso, servicio] = boton.split('|');
     const inicio = new Date(iso);
     try {
-      const libres = await horariosLibres(negocio.google_refresh_token, negocio.google_calendario || 'primary', negocio.agenda, new Date(inicio.getTime() - 60e3), 1);
-      if (!libres.length || Math.abs(libres[0].getTime() - inicio.getTime()) > 60e3) {
+      const libre = await libres(sb, negocio, new Date(inicio.getTime() - 60e3), 1);
+      if (!libre.length || Math.abs(libre[0].getTime() - inicio.getTime()) > 60e3) {
         await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, 'Ese horario se acaba de ocupar 🙈 Estos son los siguientes disponibles:', inicio, servicio);
         return;
       }
       const quien = contacto.nombre ?? m.perfil ?? 'Cliente';
-      const ev = await crearEvento(negocio.google_refresh_token, negocio.google_calendario || 'primary', inicio, negocio.agenda.duracion_min,
-        `${servicio || 'Cita'} · ${quien}`, `Agendada por el agente en ${m.canal}. Contacto: ${m.canal === 'whatsapp' ? '+' + m.de : m.de}`);
-      await sb.from('citas').insert({ negocio_id: negocio.id, contacto_id: contacto.id, servicio: servicio || null, inicio: inicio.toISOString(), fin: ev.fin.toISOString(), google_evento_id: ev.id });
+      const { count: previas } = await sb.from('citas').select('id', { count: 'exact', head: true }).eq('contacto_id', contacto.id).neq('estado', 'cancelada');
+      const cita = await reservar(sb, negocio, { contacto_id: contacto.id, inicio, servicio, primera_visita: !previas, sede_id: contacto.sede_id ?? null,
+        titulo: `${servicio || 'Cita'} · ${quien}`, detalle: `Agendada por el agente en ${m.canal}. Contacto: ${m.canal === 'whatsapp' ? '+' + m.de : m.de}` });
       await sb.from('contactos').update({ fecha_cita: inicio.toISOString(), etapa: 'negociando', temperatura: 'caliente' }).eq('id', contacto.id);
-      await decir(`¡Listo! Te esperamos el ${textoHora(inicio)}${servicio ? ` para ${servicio}` : ''}. Si necesitas cambiarla, escríbeme por aquí.`);
+      const sitio = process.env.NEXT_PUBLIC_SITIO_URL ?? '';
+      await decir(`¡Listo! Te esperamos el ${textoHora(inicio)}${servicio ? ` para ${servicio}` : ''}. Al llegar muestra este código: ${sitio}/llegada/${cita.codigo_llegada} . Si necesitas cambiarla, escríbeme por aquí.`);
       await alertar(sb, negocio, 'cita', `Nueva cita: ${quien} el ${textoHora(inicio)}${servicio ? ` (${servicio})` : ''}.`);
     } catch (e) {
       console.error('[agenda]', e);
@@ -197,7 +208,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
     }
     return;
   }
-  if (boton?.startsWith('citamas|') && negocio.google_refresh_token) {
+  if (boton?.startsWith('citamas|') && modulos.has('agenda')) {
     const [, iso, servicio] = boton.split('|');
     await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, 'Estos son los siguientes horarios disponibles:', new Date(new Date(iso).getTime() + 60e3), servicio);
     return;
@@ -209,7 +220,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   const historial: Turno[] = (hist ?? []).reverse().filter((h) => h.texto).map((h) => ({
     rol: h.autor === 'cliente' ? 'cliente' : 'agente', texto: h.texto!, hora: new Date(h.created_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' }),
   }));
-  const ctx = await contextoAgente(sb, negocio.id);
+  const ctx = await contextoAgente(sb, negocio.id, modulos);
   let resultado: Awaited<ReturnType<typeof responder>>;
   try { resultado = await responder(ctx, historial); }
   catch (e) {
@@ -238,10 +249,10 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   if (o.no_contactar) cambios.comercial = false;
   if (Object.keys(cambios).length) await sb.from('contactos').update(cambios).eq('id', contacto.id);
   if (o.no_contactar) await sb.from('consentimientos').insert({ negocio_id: negocio.id, contacto_id: contacto.id, aviso_version: AVISO_VERSION, aceptado: false, tipo: 'comercial', evidencia: `Pidió no recibir más mensajes (${m.id})` });
-  if (o.etapa === 'ganado' && contacto.etapa !== 'ganado') await registrarVenta(sb, negocio.id, contacto.id, o.valor_venta || 0, 'agente');
+  if (o.etapa === 'ganado' && contacto.etapa !== 'ganado') await registrarVenta(sb, negocio.id, contacto.id, o.valor_venta || 0, 'agente', contacto.sede_id);
   const quien = contacto.nombre ?? o.nombre_cliente ?? m.perfil ?? 'Un cliente';
   const donde = m.canal === 'whatsapp' ? `+${m.de}` : m.canal;
-  if (o.temperatura === 'caliente' && contacto.temperatura !== 'caliente') {
+  if (modulos.has('alertas') && o.temperatura === 'caliente' && contacto.temperatura !== 'caliente') {
     await alertar(sb, negocio, 'cliente_caliente', `Cliente caliente: ${quien} (${donde}). ${o.temperatura_motivo || o.resumen}`);
   }
   if (o.falta_informacion) await sb.from('sin_respuesta').insert({ negocio_id: negocio.id, pregunta: o.falta_informacion, contacto_id: contacto.id });
@@ -250,7 +261,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
     await alertar(sb, negocio, 'humano', `${quien} (${donde}) necesita una persona: ${o.motivo || o.resumen}`);
   }
 
-  // Enlace de pago dentro del chat (Vende y Crece)
+  // Enlace de pago dentro del chat (módulo Enlace de pago)
   if (ctx.pagos && o.cobrar_valor > 0 && negocio.pasarela && negocio.pasarela_llave) {
     try {
       const ref = referencia('PAG');
@@ -267,8 +278,8 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
     }
   }
 
-  // Agenda: ofrece horarios libres del calendario en botones (Vende y Crece)
-  if (ctx.agenda && o.agendar && negocio.google_refresh_token) {
+  // Agenda: ofrece horarios libres en botones (módulo Agenda y citas)
+  if (ctx.agenda && o.agendar) {
     const desde = o.agendar_desde && !isNaN(Date.parse(o.agendar_desde)) ? new Date(o.agendar_desde) : new Date();
     try { await ofrecerHorarios(sb, negocio, canal, contacto.id, m.de, respuesta || '¿Qué horario te queda mejor?', desde, o.servicio_cita); return; }
     catch (e) { console.error('[agenda]', e); }
@@ -289,24 +300,31 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
 }
 
 async function ofrecerHorarios(sb: SB, negocio: Negocio, canal: Canal, contactoId: string, a: string, texto: string, desde: Date, servicio = '') {
-  const libres = await horariosLibres(negocio.google_refresh_token!, negocio.google_calendario || 'primary', negocio.agenda, desde, 5);
+  const lista = await libres(sb, negocio, desde, 5);
   const s = (servicio || '').replace(/\|/g, ' ').slice(0, 40);
-  if (!libres.length) {
+  if (!lista.length) {
     await enviar(sb, canal, negocio.id, contactoId, a, `${texto}\n\nPor ahora no veo espacios libres en los próximos 14 días. Ya le aviso a una persona para buscarte un horario.`, 'agente');
     await alertar(sb, negocio, 'humano', 'Un cliente quiere cita y no hay horarios libres en el calendario.');
     return;
   }
-  const botones = libres.map((d) => ({ id: `cita|${d.toISOString()}|${s}`, titulo: textoCorto(d) }));
-  botones.push({ id: `citamas|${libres[libres.length - 1].toISOString()}|${s}`, titulo: 'Más horarios' });
+  const botones = lista.map((d) => ({ id: `cita|${d.toISOString()}|${s}`, titulo: textoCorto(d) }));
+  botones.push({ id: `citamas|${lista[lista.length - 1].toISOString()}|${s}`, titulo: 'Más horarios' });
   const id = await canal.botones(a, texto, botones);
-  await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contactoId, direccion: 'saliente', autor: 'agente', texto: `${texto}\n[Horarios: ${libres.map(textoHora).join(' · ')}]`, wa_message_id: id ?? null });
+  await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contactoId, direccion: 'saliente', autor: 'agente', texto: `${texto}\n[Horarios: ${lista.map(textoHora).join(' · ')}]`, wa_message_id: id ?? null });
 }
 
 /** Registra una venta cerrada. Es "recuperada" si antes hubo seguimiento o remarketing. */
-export async function registrarVenta(sb: SB, negocioId: string, contactoId: string, valor: number, por: 'agente' | 'humano') {
+export async function registrarVenta(sb: SB, negocioId: string, contactoId: string, valor: number, por: 'agente' | 'humano', sedeId?: string | null) {
   const { count } = await sb.from('mensajes').select('id', { count: 'exact', head: true }).eq('contacto_id', contactoId).in('autor', ['seguimiento', 'campana']);
-  await sb.from('ventas').insert({ negocio_id: negocioId, contacto_id: contactoId, valor, por, recuperada: (count ?? 0) > 0 });
+  await sb.from('ventas').insert({ negocio_id: negocioId, contacto_id: contactoId, valor, por, recuperada: (count ?? 0) > 0, sede_id: sedeId ?? null });
   await sb.from('contactos').update({ etapa: 'ganado', valor_venta: valor }).eq('id', contactoId);
+  // Si lo trajo un aliado, queda su comisión
+  await sb.from('referidos_aliado').update({ valor_venta: valor, estado: 'compro' }).eq('negocio_id', negocioId).eq('contacto_id', contactoId).eq('estado', 'referido');
+  const { data: refs } = await sb.from('referidos_aliado').select('id, aliado_id, valor_venta').eq('negocio_id', negocioId).eq('contacto_id', contactoId).eq('estado', 'compro');
+  for (const r of refs ?? []) {
+    const { data: a } = await sb.from('aliados').select('comision_pct').eq('id', r.aliado_id).maybeSingle();
+    if (a) await sb.from('referidos_aliado').update({ comision: Math.round(Number(r.valor_venta) * Number(a.comision_pct) / 100) }).eq('id', r.id);
+  }
 }
 
 async function enviar(sb: SB, canal: Canal, negocioId: string, contactoId: string, a: string, texto: string, autor: string) {

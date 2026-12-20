@@ -5,13 +5,12 @@ import { GRAPH } from '@/lib/whatsapp';
 
 const Cuerpo = z.object({ negocio_id: z.string().uuid(), token: z.string(), page_id: z.string().optional() });
 
-// Conecta Instagram y Messenger (Vende y Crece): página de Facebook + cuenta de Instagram profesional enlazada.
+// Conecta Instagram y Messenger (todos los planes): página de Facebook + cuenta de Instagram profesional enlazada.
 export async function POST(req: Request) {
   const b = Cuerpo.safeParse(await req.json());
   if (!b.success) return json({ error: 'Datos incompletos' }, 400);
   const p = await permiso(b.data.negocio_id);
   if (!p) return json({ error: 'Sin permiso' }, 403);
-  if (p.negocio.plan === 'responde') return json({ error: 'Instagram y Messenger están en los planes Vende y Crece' }, 403);
   try {
     // Token de larga duración: así el token de la página no vence
     const q = new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: process.env.NEXT_PUBLIC_META_APP_ID!, client_secret: process.env.META_APP_SECRET!, fb_exchange_token: b.data.token });

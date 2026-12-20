@@ -3,9 +3,9 @@ export type Campo = {
   id: string; etiqueta: string; ejemplo: string;
   tipo?: 'texto' | 'largo' | 'lista' | 'opcion' | 'archivo';
   opciones?: string[]; clave?: boolean; // clave: debe estar antes de enviar
-  soloPlanes?: ('vende' | 'crece')[]; sectores?: string[];
+  soloPlanes?: 'crece'[]; sectores?: string[];
 };
-export type Paso = { n: number; titulo: string; ayuda: string; campos: Campo[]; soloPlanes?: ('vende' | 'crece')[] };
+export type Paso = { n: number; titulo: string; ayuda: string; campos: Campo[]; soloPlanes?: 'crece'[] };
 
 export const SECTORES = [
   { id: 'restaurante', nombre: 'Restaurante y comidas' },
@@ -68,26 +68,26 @@ export const PASOS: Paso[] = [
     { id: 'nit', etiqueta: 'NIT o cédula', ejemplo: '901.234.567-8', clave: true },
     { id: 'responsable_datos', etiqueta: 'Responsable del tratamiento de datos y correo', ejemplo: 'Laura Gómez · datos@arepasllanera.com', clave: true },
   ] },
-  { n: 10, titulo: 'Solo Vende y Crece', ayuda: 'Agenda, pagos, seguimiento y equipo.', soloPlanes: ['vende', 'crece'], campos: [
-    { id: 'servicios_agenda', etiqueta: 'Servicios que se agendan, duración y disponibilidad', ejemplo: 'Limpieza facial, 60 min, martes a sábado 9 a 5', tipo: 'largo' },
+  { n: 10, titulo: 'Agenda, pagos y equipo', ayuda: 'Llénalo si tienes Crece o los módulos de agenda, pagos o remarketing.', campos: [
+    { id: 'servicios_agenda', etiqueta: 'Servicios que se agendan, duración y disponibilidad', ejemplo: 'Limpieza facial, 60 min, martes a sábado 9 a 5', tipo: 'largo', soloPlanes: ['crece'] },
     { id: 'pasarela', etiqueta: 'Pasarela de pago', ejemplo: 'Wompi', tipo: 'opcion', opciones: ['Wompi', 'Bold', 'Mercado Pago', 'Ninguna'] },
     { id: 'seguimiento', etiqueta: 'Mensajes de seguimiento', ejemplo: '24 h: ¿Te quedó alguna duda? · 3 días: Tenemos cupo esta semana', tipo: 'largo' },
     { id: 'usuarios', etiqueta: 'Usuarios del equipo (nombre y correo)', ejemplo: 'Laura · laura@...', tipo: 'lista' },
-    { id: 'cuenta_publicitaria', etiqueta: 'Cuenta publicitaria de Meta (solo Crece)', ejemplo: 'act_123456789', soloPlanes: ['crece'] },
-    { id: 'metas_mes', etiqueta: 'Metas del mes (solo Crece)', ejemplo: '60 ventas, costo por venta menor a $15.000', soloPlanes: ['crece'] },
+    { id: 'cuenta_publicitaria', etiqueta: 'Cuenta publicitaria de Meta (módulo de pauta)', ejemplo: 'act_123456789' },
+    { id: 'metas_mes', etiqueta: 'Metas del mes', ejemplo: '60 ventas, costo por venta menor a $15.000' },
   ] },
 ];
 
 export type Datos = Record<string, string>;
 
 export function pasosDelPlan(plan: string) {
-  return PASOS.filter((p) => !p.soloPlanes || p.soloPlanes.includes(plan as 'vende'));
+  return PASOS.filter((p) => !p.soloPlanes || p.soloPlanes.includes(plan as 'crece'));
 }
 
 /** Lo que falta y es clave antes de enviar (por ejemplo, precios u horarios). */
 export function faltantes(datos: Datos, plan: string) {
   return pasosDelPlan(plan).flatMap((p) =>
-    p.campos.filter((c) => c.clave && !(datos[c.id] ?? '').trim() && (!c.soloPlanes || c.soloPlanes.includes(plan as 'vende')))
+    p.campos.filter((c) => c.clave && !(datos[c.id] ?? '').trim() && (!c.soloPlanes || c.soloPlanes.includes(plan as 'crece')))
       .map((c) => ({ paso: p.n, titulo: p.titulo, campo: c.etiqueta })));
 }
 
