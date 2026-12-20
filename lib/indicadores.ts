@@ -37,7 +37,13 @@ export async function calcular(sb: SupabaseClient, negocioId: string, plan: Plan
   const porHora = Array.from({ length: 24 }, () => new Set<string>());
   for (const x of m) if (x.direccion === 'entrante') porHora[new Date(x.created_at).getHours()].add(x.contacto_id);
   const noche = new Set(m.filter((x) => { const hh = new Date(x.created_at).getHours(); return x.direccion === 'entrante' && (hh >= 19 || hh < 7); }).map((x) => x.contacto_id));
-  poner('conversaciones', String(activos.size), { porHora: porHora.map((s) => s.size), nocturnas: noche.size });
+  // Conversaciones por día (clientes distintos que escribieron ese día, hora de Colombia)
+  const dia = (t: string | number | Date) => new Date(new Date(t).getTime() - 5 * 36e5).toISOString().slice(0, 10);
+  const porDiaMap = new Map<string, Set<string>>();
+  for (let t = desde.getTime(); t <= hasta.getTime(); t += 864e5) porDiaMap.set(dia(t), new Set());
+  for (const x of m) if (x.direccion === 'entrante') porDiaMap.get(dia(x.created_at))?.add(x.contacto_id);
+  const porDia = [...porDiaMap.entries()].map(([fecha, s]) => ({ fecha, n: s.size }));
+  poner('conversaciones', String(activos.size), { porHora: porHora.map((s) => s.size), nocturnas: noche.size, porDia });
 
   const cs = c.filter((x) => activos.has(x.id));
   poner('temperatura', `${cs.filter((x) => x.temperatura === 'caliente').length} calientes`, {

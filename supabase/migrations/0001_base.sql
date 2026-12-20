@@ -5,8 +5,8 @@ create table public.agencias (
   id uuid primary key default gen_random_uuid(),
   nombre text not null,
   logo_url text,
-  color_primario text not null default '#6D28D9',
-  color_secundario text not null default '#F59E0B',
+  color_primario text not null default '#5B4BDB',
+  color_secundario text not null default '#4535C2',
   dominio text unique,
   whatsapp_soporte text,
   created_at timestamptz not null default now()

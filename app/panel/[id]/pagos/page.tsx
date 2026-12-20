@@ -23,7 +23,7 @@ export default async function MiPlan({ params }: { params: Promise<{ id: string 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="tarjeta p-5"><p className="etiqueta">Mensualidad</p><p className="text-2xl">{pesos(conIva(plan.mensualidad))}</p><p className="text-xs text-suave">{pesos(plan.mensualidad)} + IVA</p></div>
         <div className="tarjeta p-5"><p className="etiqueta">Conversaciones este mes</p><p className="text-2xl">{conv} / {plan.conversaciones}</p>
-          <div className="mt-2 h-1.5 rounded bg-borde"><div className="h-1.5 rounded bg-oro" style={{ width: `${Math.min(100, (conv / plan.conversaciones) * 100)}%` }} /></div>
+          <div className="mt-2 h-1.5 rounded bg-borde"><div className="h-1.5 rounded bg-primario" style={{ width: `${Math.min(100, (conv / plan.conversaciones) * 100)}%` }} /></div>
           {conv > plan.conversaciones && <p className="mt-1 text-xs text-suave">{conv - plan.conversaciones} extra a {pesos(plan.extraConversacion)} c/u</p>}</div>
         <div className="tarjeta p-5"><p className="etiqueta">Minutos de voz</p><p className="text-2xl">{minutos} / {plan.minutosVoz}</p><p className="text-xs text-suave">Al acabarse, el agente responde con texto.</p></div>
       </div>
@@ -35,7 +35,7 @@ export default async function MiPlan({ params }: { params: Promise<{ id: string 
               <tr key={f.id} className="border-t border-borde">
                 <td className="py-2">{CONCEPTO[f.concepto]}</td><td>{String(f.periodo).slice(0, 7)}</td><td>{pesos(Number(f.valor) + Number(f.iva))}</td><td>{f.vence}</td>
                 <td><span className="chip">{f.estado}</span></td>
-                <td>{f.url && f.estado !== 'pagada' && <a href={f.url} target="_blank" className="boton boton-oro text-xs">Pagar</a>}</td>
+                <td>{f.url && f.estado !== 'pagada' && <a href={f.url} target="_blank" className="boton boton-primario text-xs">Pagar</a>}</td>
               </tr>))}</tbody></table>
         )}
       </section>

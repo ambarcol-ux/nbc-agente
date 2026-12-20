@@ -32,7 +32,7 @@ export default async function Embudo({ params }: { params: Promise<{ id: string 
           return (
             <section key={clave} className="tarjeta min-w-48 p-3">
               <h2 className="text-lg">{nombre} <span className="text-sm text-suave">· {col.length}</span></h2>
-              {total > 0 && <p className="text-xs text-oro-claro">{pesos(total)}</p>}
+              {total > 0 && <p className="text-xs text-primario-oscuro">{pesos(total)}</p>}
               <ul className="mt-3 space-y-2">
                 {col.slice(0, 60).map((c) => (
                   <li key={c.id} className="rounded-lg border border-borde p-2 text-sm">

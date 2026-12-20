@@ -21,8 +21,8 @@ export default function Subir({ negocioId }: { negocioId: string }) {
       <input className="campo" type="file" name="archivo" accept="application/pdf,image/*,.csv,.txt" />
       <input className="campo" name="url" placeholder="https://tupagina.com/productos" />
       <textarea className="campo" name="texto" rows={3} placeholder="O escribe aquí la información" />
-      <button className="boton boton-oro">Subir y leer</button>
-      {estado && <p className="text-sm text-oro-claro">{estado}</p>}
+      <button className="boton boton-primario">Subir y leer</button>
+      {estado && <p className="text-sm text-primario-oscuro">{estado}</p>}
     </form>
   );
 }

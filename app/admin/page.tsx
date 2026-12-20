@@ -43,7 +43,7 @@ export default async function Clientes() {
                   <td className="py-3"><Link href={`/panel/${n.id}`} className="font-medium">{n.nombre}</Link><p className="text-xs text-suave">{n.wa_numero ?? 'sin WhatsApp'}{n.ultimo_mensaje_at ? ` · último mensaje ${new Date(n.ultimo_mensaje_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}` : ''}</p></td>
                   <td>{p.nombre}</td>
                   <td><span className="chip">{n.estado}</span></td>
-                  <td>{conv} / {p.conversaciones}{extra > 0 && <p className="text-xs text-oro-claro">Extra a cobrar: {pesos(extra)}</p>}</td>
+                  <td>{conv} / {p.conversaciones}{extra > 0 && <p className="text-xs text-primario-oscuro">Extra a cobrar: {pesos(extra)}</p>}</td>
                   <td>{vozMin.toFixed(1)} / {p.minutosVoz}</td>
                   <td>{pesos(costo)}</td>
                   <td className="space-y-2">
@@ -57,7 +57,7 @@ export default async function Clientes() {
                         <input name="plantilla_reporte" defaultValue={n.plantilla_reporte ?? ''} placeholder="Plantilla del reporte" className="campo text-xs" />
                         <input name="meta_ads_cuenta" defaultValue={n.meta_ads_cuenta ?? ''} placeholder="Cuenta publicitaria (Crece)" className="campo text-xs" />
                         <input name="meta_ads_token" type="password" placeholder="Token de lectura de pauta" className="campo text-xs" />
-                        <button className="boton boton-oro py-1 text-xs">Guardar</button>
+                        <button className="boton boton-primario py-1 text-xs">Guardar</button>
                       </form>
                     </details>
                   </td>

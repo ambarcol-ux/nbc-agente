@@ -26,7 +26,7 @@ export default function Inicio() {
           <nav className="flex items-center gap-4 text-sm">
             <a href="#planes" className="hidden text-suave sm:inline">Planes</a>
             <a href="#diagnostico" className="hidden text-suave sm:inline">¿Qué plan necesito?</a>
-            {DEMO && <Link prefetch={false} href="/demo/cliente" className="boton boton-oro py-1.5">Ver la demo</Link>}
+            {DEMO && <Link prefetch={false} href="/demo/cliente" className="boton boton-primario py-1.5">Ver la demo</Link>}
             <Link href="/entrar" className="boton boton-linea py-1.5">Entrar</Link>
           </nav>
         </div>
@@ -34,24 +34,24 @@ export default function Inicio() {
 
       <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
         <div>
-          <h1 className="text-5xl leading-tight md:text-6xl">Tu negocio responde en segundos. <em className="text-oro-claro">Tú</em> te dedicas a atraer clientes.</h1>
+          <h1 className="text-5xl leading-tight md:text-6xl">Tu negocio responde en segundos. <em className="pr-2 text-primario">Tú</em> te dedicas a atraer clientes.</h1>
           <p className="mt-6 text-lg text-suave">Un agente de inteligencia artificial en WhatsApp que ya viene entrenado en neuroventas. Nosotros lo dejamos configurado con la información de tu negocio y él responde de día y de noche, entiende y envía notas de voz, hace seguimiento y guarda cada cliente en un CRM con su tablero de resultados.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#planes" className="boton boton-oro">Ver planes</a>
+            <a href="#planes" className="boton boton-primario">Ver planes</a>
             <a href="#diagnostico" className="boton boton-linea">¿Qué plan necesito?</a>
           </div>
         </div>
         <div className="tarjeta relative mx-auto w-full max-w-sm p-4">
           <div className="flex items-center gap-3 border-b border-borde pb-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#2a241d] text-xs">AR</span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-primario-suave text-xs">AR</span>
             <div><p className="font-medium">Arepas La Llanera</p><p className="text-xs text-suave">en línea · responde el agente</p></div>
           </div>
           <div className="space-y-3 py-4 text-sm">
-            <p className="max-w-[80%] rounded-2xl rounded-tl-none bg-[#221d18] p-3">Hola, ¿hacen domicilios a La Esperanza? ¿Cuánto vale el combo familiar?<span className="block text-right text-[10px] text-suave">9:47 p. m.</span></p>
-            <p className="ml-auto max-w-[85%] rounded-2xl rounded-tr-none bg-[#3a3024] p-3">¡Hola! Sí llegamos a La Esperanza en unos 35 minutos. El combo familiar trae 6 arepas y 2 jugos por $48.000. Hoy es el más pedido. ¿Te lo envío ya?<span className="block text-right text-[10px] text-suave">9:47 p. m.</span></p>
-            <p className="max-w-[60%] rounded-2xl rounded-tl-none bg-[#221d18] p-3">▶ ▂▅▃▆▂▅▃▂ 0:06</p>
+            <p className="max-w-[80%] rounded-2xl rounded-tl-none bg-burbuja p-3">Hola, ¿hacen domicilios a La Esperanza? ¿Cuánto vale el combo familiar?<span className="block text-right text-[10px] text-suave">9:47 p. m.</span></p>
+            <p className="ml-auto max-w-[85%] rounded-2xl rounded-tr-none bg-primario-suave p-3">¡Hola! Sí llegamos a La Esperanza en unos 35 minutos. El combo familiar trae 6 arepas y 2 jugos por $48.000. Hoy es el más pedido. ¿Te lo envío ya?<span className="block text-right text-[10px] text-suave">9:47 p. m.</span></p>
+            <p className="max-w-[60%] rounded-2xl rounded-tl-none bg-burbuja p-3">▶ ▂▅▃▆▂▅▃▂ 0:06</p>
           </div>
-          <div className="absolute -bottom-6 right-[-10px] rounded-xl bg-crema p-3 text-xs text-[#1a1510] shadow-xl">
+          <div className="absolute -bottom-6 right-[-10px] rounded-xl bg-crema p-3 text-xs text-texto shadow-xl">
             <p className="font-semibold">Nuevo cliente en el CRM</p>
             <p><span className="text-red-600">●</span> Caliente · Domicilio · $48.000</p>
             <p className="opacity-70">Origen: anuncio de Instagram</p>
@@ -65,18 +65,18 @@ export default function Inicio() {
         <div className="mt-10 grid gap-6 lg:grid-cols-3">
           {planes.map(([id, p]) => (
             <article key={id} className="tarjeta flex flex-col p-6">
-              <p className="text-sm text-oro-claro">{p.para}</p>
-              <p className="mt-2 rounded-md bg-[#1f1b16] px-3 py-1 text-sm text-suave">{p.equipo}</p>
+              <p className="text-sm text-primario-oscuro">{p.para}</p>
+              <p className="mt-2 rounded-md bg-fondo px-3 py-1 text-sm text-suave">{p.equipo}</p>
               <h3 className="mt-4 text-4xl">{p.nombre}</h3>
               <p className="mt-2"><span className="font-serif text-4xl">{pesos(conIva(p.mensualidad))}</span> <span className="text-suave">al mes, IVA incluido</span></p>
               <p className="text-xs text-suave">{pesos(p.mensualidad)} + IVA {pesos(conIva(p.mensualidad) - p.mensualidad)}</p>
-              <p className="mt-4 rounded-lg bg-[#1f1b16] p-3 text-sm"><b>{pesos(conIva(p.implementacion))}</b> una sola vez, IVA incluido ({pesos(p.implementacion)} + IVA {pesos(conIva(p.implementacion) - p.implementacion)}). Implementación: conectamos tu WhatsApp oficial, cargamos la información de tu negocio, ajustamos el agente y lo probamos.</p>
-              <p className="mt-5 text-sm font-medium text-oro-claro">Todo lo que incluye</p>
+              <p className="mt-4 rounded-lg bg-fondo p-3 text-sm"><b>{pesos(conIva(p.implementacion))}</b> una sola vez, IVA incluido ({pesos(p.implementacion)} + IVA {pesos(conIva(p.implementacion) - p.implementacion)}). Implementación: conectamos tu WhatsApp oficial, cargamos la información de tu negocio, ajustamos el agente y lo probamos.</p>
+              <p className="mt-5 text-sm font-medium text-primario-oscuro">Todo lo que incluye</p>
               <ul className="mt-2 flex-1 space-y-2 text-sm">
-                {p.incluye.map((x) => <li key={x} className="flex gap-2"><span className="text-oro">✓</span>{x}</li>)}
+                {p.incluye.map((x) => <li key={x} className="flex gap-2"><span className="text-primario">✓</span>{x}</li>)}
               </ul>
               {id === 'crece' && <p className="mt-4 text-xs text-suave">No incluye crear los anuncios, publicarlos ni administrar la pauta: eso lo hace tu equipo con las herramientas y los videos guía.</p>}
-              <div className="mt-5 rounded-xl bg-crema p-4 text-sm text-[#1a1510]">
+              <div className="mt-5 rounded-xl bg-crema p-4 text-sm text-texto">
                 <p className="font-semibold">Costos aparte, a tu nombre</p>
                 {COSTOS[id].filas.map(([a, b]) => <p key={a} className="mt-1 flex justify-between gap-3 border-b border-black/10 pb-1"><span className="opacity-75">{a}</span><span className="whitespace-nowrap font-medium">{b}</span></p>)}
                 <p className="mt-2 font-medium">{COSTOS[id].nota}</p>
@@ -92,17 +92,17 @@ export default function Inicio() {
           <h2 className="text-3xl md:text-4xl">¿Tienes una empresa más grande?</h2>
           <p className="mt-3 text-suave">Nuestro aliado tecnológico tiene una solución integral para la operación completa de tu empresa. Te conectamos con él.</p>
           <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">
-            {['Inventario', 'Facturación electrónica', 'CRM empresarial', 'Chatbot integrado', 'Implementación a la medida'].map((x) => <li key={x}><span className="text-oro">✓</span> {x}</li>)}
+            {['Inventario', 'Facturación electrónica', 'CRM empresarial', 'Chatbot integrado', 'Implementación a la medida'].map((x) => <li key={x}><span className="text-primario">✓</span> {x}</li>)}
           </ul>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="text-4xl md:text-5xl">Nosotros lo implementamos. <em className="text-oro-claro">Tú dedicas menos de una hora.</em></h2>
+        <h2 className="text-4xl md:text-5xl">Nosotros lo implementamos. <em className="text-primario-oscuro">Tú dedicas menos de una hora.</em></h2>
         <p className="mt-3 max-w-3xl text-suave">El agente ya viene entrenado en neuroventas y persuasión. Tú nos cuentas sobre tu negocio en un formulario y nuestro equipo técnico lo deja funcionando en unos 3 días hábiles.</p>
         <ol className="mt-8 grid gap-4 md:grid-cols-4">
           {PASOS.map(([quien, titulo, texto]) => (
-            <li key={titulo} className="border-t border-oro/40 pt-4"><p className="text-xs text-oro-claro">{quien}</p><h3 className="mt-1 text-2xl">{titulo}</h3><p className="mt-2 text-sm text-suave">{texto}</p></li>
+            <li key={titulo} className="border-t border-primario/40 pt-4"><p className="text-xs text-primario-oscuro">{quien}</p><h3 className="mt-1 text-2xl">{titulo}</h3><p className="mt-2 text-sm text-suave">{texto}</p></li>
           ))}
         </ol>
       </section>

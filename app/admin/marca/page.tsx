@@ -12,9 +12,9 @@ export default async function Marca() {
       ))}
       <div className="flex gap-4">
         <label><span className="etiqueta">Color principal</span><input type="color" name="color_primario" defaultValue={a?.color_primario} className="mt-1 block h-10 w-20" /></label>
-        <label><span className="etiqueta">Color secundario</span><input type="color" name="color_secundario" defaultValue={a?.color_secundario} className="mt-1 block h-10 w-20" /></label>
+        <label><span className="etiqueta">Color oscuro (enlaces y textos de acento)</span><input type="color" name="color_secundario" defaultValue={a?.color_secundario} className="mt-1 block h-10 w-20" /></label>
       </div>
-      <button className="boton boton-oro">Guardar</button>
+      <button className="boton boton-primario">Guardar</button>
     </form>
   );
 }

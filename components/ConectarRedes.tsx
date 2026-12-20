@@ -39,8 +39,8 @@ export default function ConectarRedes({ negocioId, actual }: { negocioId: string
       <Script src="https://connect.facebook.net/es_LA/sdk.js" strategy="afterInteractive" />
       <h2 className="text-2xl">Instagram y Messenger</h2>
       <p className="mt-2 text-sm text-suave">El mismo agente responde los mensajes directos de tu Instagram y de tu página de Facebook. Tu Instagram debe ser profesional y estar enlazado a la página.</p>
-      <button disabled={!listo} onClick={conectar} className="boton boton-oro mt-4">{listo ? 'Conectar Instagram y Messenger' : 'Cargando…'}</button>
-      {estado && <p className="mt-3 text-sm text-oro-claro">{estado}</p>}
+      <button disabled={!listo} onClick={conectar} className="boton boton-primario mt-4">{listo ? 'Conectar Instagram y Messenger' : 'Cargando…'}</button>
+      {estado && <p className="mt-3 text-sm text-primario-oscuro">{estado}</p>}
       {paginas.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{paginas.map((p) => <button key={p.id} className="boton boton-linea text-sm" onClick={() => enviar(token, p.id)}>{p.nombre}{p.instagram ? ` · @${p.instagram}` : ''}</button>)}</div>}
     </div>
   );

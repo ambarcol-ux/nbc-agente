@@ -27,11 +27,11 @@ export default async function Integraciones({ params, searchParams }: { params: 
       <section className="tarjeta p-6">
         <h2 className="text-2xl">Agenda de citas (Google Calendar)</h2>
         <p className="mt-2 text-sm text-suave">El agente ofrece en el chat solo los horarios libres de tu calendario y deja la cita creada.</p>
-        {google === 'ok' && <p className="mt-2 text-sm text-oro-claro">¡Google Calendar conectado!</p>}
+        {google === 'ok' && <p className="mt-2 text-sm text-primario-oscuro">¡Google Calendar conectado!</p>}
         {google === 'error' && <p className="mt-2 text-sm text-red-300">No se pudo conectar Google Calendar. Inténtalo de nuevo.</p>}
         {n?.google_refresh_token
           ? <form action={desconectarGoogle.bind(null, id)} className="mt-3"><span className="chip">Conectado</span> <button className="ml-2 text-sm text-suave underline">Desconectar</button></form>
-          : <a href={`/api/google/conectar?n=${id}`} className="boton boton-oro mt-4">Conectar Google Calendar</a>}
+          : <a href={`/api/google/conectar?n=${id}`} className="boton boton-primario mt-4">Conectar Google Calendar</a>}
         <form action={guardarAgenda.bind(null, id)} className="mt-5 grid gap-3 sm:grid-cols-4">
           <label><span className="etiqueta">Duración de cada cita (min)</span><input name="duracion" type="number" min={15} step={15} defaultValue={agenda.duracion_min} className="campo" /></label>
           <label><span className="etiqueta">Desde</span><input name="desde" type="time" defaultValue={agenda.desde} className="campo" /></label>
@@ -52,7 +52,7 @@ export default async function Integraciones({ params, searchParams }: { params: 
           <label><span className="etiqueta">Secreto de eventos (Wompi o Bold)</span><input name="secreto" type="password" autoComplete="off" className="campo" /></label>
           <button className="boton boton-linea">Guardar</button>
         </form>
-        {avisoPago && <p className="mt-4 text-sm text-suave">En tu pasarela, configura esta dirección de eventos o webhooks: <code className="text-oro-claro">{avisoPago}</code></p>}
+        {avisoPago && <p className="mt-4 text-sm text-suave">En tu pasarela, configura esta dirección de eventos o webhooks: <code className="text-primario-oscuro">{avisoPago}</code></p>}
       </section>
     </div>
   );

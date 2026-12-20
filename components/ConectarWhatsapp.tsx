@@ -56,8 +56,8 @@ export default function ConectarWhatsapp({ negocioId, numero }: { negocioId: str
         <input type="checkbox" checked={coexistencia} onChange={(e) => setCoexistencia(e.target.checked)} className="mt-1" />
         <span>Quiero seguir usando la app de WhatsApp Business en mi celular con el mismo número (coexistencia). Si tu número no lo permite, Meta te lo dirá y lo conectamos solo a la plataforma.</span>
       </label>
-      <button disabled={!listo} onClick={conectar} className="boton boton-oro mt-5">{listo ? 'Conectar WhatsApp' : 'Cargando…'}</button>
-      {estado && <p className="mt-3 text-sm text-oro-claro">{estado}</p>}
+      <button disabled={!listo} onClick={conectar} className="boton boton-primario mt-5">{listo ? 'Conectar WhatsApp' : 'Cargando…'}</button>
+      {estado && <p className="mt-3 text-sm text-primario-oscuro">{estado}</p>}
       <ol className="mt-6 list-decimal space-y-1 pl-5 text-sm text-suave">
         <li>Entra con el Facebook de quien administra el negocio.</li>
         <li>Elige o crea tu portafolio comercial y tu cuenta de WhatsApp Business.</li>

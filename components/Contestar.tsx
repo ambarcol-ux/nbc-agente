@@ -13,7 +13,7 @@ export default function Contestar({ url, cuerpo, metodo = 'POST', inicial = '', 
       if (res.ok) r.refresh();
     }}>
       <input className="campo" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe la respuesta" />
-      <button className="boton boton-oro text-sm">{boton}</button>
+      <button className="boton boton-primario text-sm">{boton}</button>
     </form>
   );
 }
