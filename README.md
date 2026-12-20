@@ -62,7 +62,9 @@ Cómo funciona por dentro:
 | Aliados y referidos | Códigos que la IA reconoce en el chat, descuento, comisión y portal del aliado | `app/panel/[id]/aliados`, `lib/aliados.ts`, `app/aliado/[token]` |
 | Producción a la medida | Órdenes de trabajo con etapas propias de cada negocio. Precio cotizado | `app/panel/[id]/produccion` |
 
-Los módulos conversan entre sí cuando están los dos: un abono de contrato, una venta del punto de venta, una compra pagada o una nómina pagada entran a caja; las extras aprobadas y los recargos de Asistencia pasan a la nómina de Personas; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
+Los módulos conversan entre sí cuando están los dos: un abono de contrato, una compra pagada o una nómina pagada entran a caja; una compra recibida suma al inventario; una venta con código de aliado deja su comisión.
+
+Punto de venta y Asistencia también conversan con los demás: cada venta entra a Caja y descuenta el Inventario de la sede, y las extras aprobadas y los recargos de Asistencia pasan a la nómina de Personas. Sus tablas están en la migración `0006_pos_asistencia.sql`.
 
 ## Lo que se tomó del ERP Ámbar
 
@@ -92,7 +94,7 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 ## Puesta en marcha
 
-1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes; la 0006, el punto de venta y la asistencia).
+1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes).
 2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
 3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Para Instagram y Messenger, el mismo webhook suscrito a los objetos `page` e `instagram` (messages, messaging_postbacks, messaging_referrals), con los permisos pages_messaging e instagram_manage_messages. Crear las plantillas de alerta, reporte y seguimiento.
 4. Crear el cliente OAuth de Google (Calendar API) con la dirección `https://DOMINIO/api/google/callback`.

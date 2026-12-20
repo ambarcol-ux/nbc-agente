@@ -8,6 +8,8 @@ import BarraSuperior from '@/components/BarraSuperior';
 import { MODULOS, type InfoModulo, type Modulo } from '@/lib/modulos';
 import { modulosNegocio } from '@/lib/api';
 
+// Módulos agregados después (punto de venta y asistencia); el menú los ordena por grupo
+const NUEVOS: Modulo[] = ['pos', 'asistencia'];
 const ANTES: ItemMenu[] = [
   { ruta: '', nombre: 'Tablero', icono: 'tablero', grupo: 'Ventas' },
   { ruta: 'conversaciones', nombre: 'CRM y chats', icono: 'chats', grupo: 'Ventas' },
@@ -15,8 +17,6 @@ const ANTES: ItemMenu[] = [
 ];
 // Módulos en el orden del menú (solo aparecen los activos)
 const DE_MODULOS: Modulo[] = ['remarketing', 'pauta', 'inventario', 'agenda', 'contratos', 'produccion', 'caja', 'facturacion', 'personas', 'proveedores', 'gerencial', 'marketing', 'aliados'];
-// Módulos agregados después (punto de venta y asistencia); el menú los ordena por grupo
-const NUEVOS: Modulo[] = ['pos', 'asistencia'];
 const DESPUES: ItemMenu[] = [
   { ruta: 'conocimiento', nombre: 'Lo que sabe el agente', icono: 'saber', grupo: 'Agente' },
   { ruta: 'formulario', nombre: 'Formulario', icono: 'formulario', grupo: 'Agente' },
