@@ -17,8 +17,13 @@ Cómo funciona el panel:
 - Cambios rápidos (en Lo que sabe el agente): precios, horarios y promociones los cambia el dueño cuando quiera.
 - Formulario: la información base del negocio (10 pasos).
 - WhatsApp: conectar el número oficial con el botón de Meta (unos 5 minutos). Con coexistencia se sigue usando la app de WhatsApp Business en el celular.
-- Integraciones (Vende y Crece): Instagram y Messenger, Google Calendar para citas, pasarela de pago (Wompi, Bold o Mercado Pago).
-- Embudo y Remarketing (Vende y Crece): mover clientes por etapa y enviar plantillas aprobadas a quien autorizó mensajes comerciales.
+- Integraciones: Instagram y Messenger (en todos los planes), Google Calendar (módulo de agenda, opcional) y pasarela de pago (módulo Enlace de pago: Wompi, Bold o Mercado Pago).
+- Embudo: mover clientes por etapa. Remarketing (módulo): enviar plantillas aprobadas a quien autorizó mensajes comerciales y seguimiento a 24 h, 3 y 7 días.
+- Módulos: el plan Crece trae Inventario y Agenda. Los demás se piden en "Módulos" y los activa NBC: Remarketing, Pauta, Enlace de pago, Alertas, Contratos y firma, Caja y finanzas, Facturación electrónica con Siigo, Personas (asistencia y nómina), Tablero gerencial, Marketing con IA, Proveedores y compras, Aliados y referidos, Producción a la medida. Cada uno aparece en el menú cuando está activo.
+- Sedes: la primera viene con el plan; cada sede adicional se suma a la mensualidad. Inventario, caja, agenda, personas y el tablero gerencial se llevan por sede.
+- Agenda: enlace para agendar en línea y código QR de llegada que se escanea en la recepción.
+- Contratos: se envía el enlace para firmar con el dedo desde el celular; se descarga en PDF con el botón Descargar PDF.
+- Facturación: se conecta la cuenta de Siigo del negocio (usuario y llave de API). Los errores de Siigo se ven en la lista de documentos.
 - Equipo: invitar usuarios según el plan. Mi plan: consumo del mes y facturas con enlace de pago.
 - Pruebas: 20 preguntas reales antes de activar el agente.
 Problemas típicos:

@@ -1,7 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { sesion, usuario } from '@/lib/supabase';
 import { pesos, PLANES, type Plan } from '@/lib/planes';
-import { repartoImplementacion, repartoMensualidad, repartoExtras, comisionReferido, type Reparto } from '@/lib/finanzas';
+import { repartoImplementacion, repartoMensualidad, repartoExtras, repartoModulo, repartoImplementacionModulo, comisionReferido, type Reparto } from '@/lib/finanzas';
 
 async function guardarReferido(f: FormData) {
   'use server';
@@ -19,6 +19,13 @@ async function guardarReferido(f: FormData) {
 /** Mes actual en Bogotá (fuera del componente: la regla de pureza no permite Date.now() en el render). */
 const mesActual = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 7);
 
+type Linea = { clave: string; valor: number };
+/** La mensualidad trae el detalle: el plan se reparte con su regla y cada módulo o sede con la suya. */
+function repartoMensual(plan: Plan, valor: number, detalle: Linea[] | null, pct: number): Reparto {
+  if (!detalle?.length) return repartoMensualidad(plan, valor, pct);
+  return detalle.map((l) => (l.clave === 'plan' ? repartoMensualidad(plan, Number(l.valor), pct) : repartoModulo(l.clave, Number(l.valor), pct))).reduce(sumar, { tecnologia: 0, nbc: 0, fondoPauta: 0 });
+}
+
 const sumar = (a: Reparto, b: Reparto): Reparto => ({ tecnologia: a.tecnologia + b.tecnologia, nbc: a.nbc + b.nbc, fondoPauta: a.fondoPauta + b.fondoPauta });
 
 // Finanzas de la alianza: lo cobrado en el mes y cómo se reparte
@@ -31,14 +38,16 @@ export default async function Finanzas({ searchParams }: { searchParams: Promise
   const s = await sesion();
   const { data: ag } = await sb.from('agencias').select('fondo_pauta_pct').eq('id', s?.agenciaId ?? '').maybeSingle();
   const pct = Number(ag?.fondo_pauta_pct ?? 10);
-  const { data: pagadas } = await sb.from('facturas_nbc').select('concepto, valor, negocio:negocios(nombre, plan)').eq('estado', 'pagada').gte('pagada_at', desde).lt('pagada_at', hasta);
+  const { data: pagadas } = await sb.from('facturas_nbc').select('concepto, valor, detalle, negocio:negocios(nombre, plan)').eq('estado', 'pagada').gte('pagada_at', desde).lt('pagada_at', hasta);
   const { data: cartera } = await sb.from('facturas_nbc').select('valor, iva, vence, estado, negocio:negocios(nombre)').in('estado', ['pendiente', 'vencida']).order('vence');
   const { data: referidos } = await sb.from('referidos').select('*').order('created_at', { ascending: false });
 
   const filas = (pagadas ?? []).map((f) => {
     const n = f.negocio as unknown as { nombre: string; plan: Plan };
     const v = Number(f.valor);
-    const r = f.concepto === 'implementacion' ? repartoImplementacion(n.plan, v) : f.concepto === 'mensualidad' ? repartoMensualidad(n.plan, v, pct) : repartoExtras(v);
+    const r = f.concepto === 'implementacion' ? repartoImplementacion(n.plan, v)
+      : f.concepto === 'modulo' ? repartoImplementacionModulo(v)
+      : f.concepto === 'mensualidad' ? repartoMensual(n.plan, v, f.detalle as Linea[] | null, pct) : repartoExtras(v);
     return { nombre: n.nombre, plan: n.plan, concepto: f.concepto as string, valor: v, r };
   });
   const total = filas.reduce((t, f) => sumar(t, f.r), { tecnologia: 0, nbc: 0, fondoPauta: 0 });
@@ -56,7 +65,7 @@ export default async function Finanzas({ searchParams }: { searchParams: Promise
           <div key={t as string} className="tarjeta p-5"><p className="etiqueta">{t}</p><p className="text-2xl">{pesos(v as number)}</p></div>
         ))}
       </div>
-      <p className="text-xs text-suave">Reglas: implementación 60 % aliado tecnológico y 40 % NBC (en Crece la reunión de arranque de $150.000 es de NBC). Mensualidad: primero el costo técnico y de soporte (Responde $55.000, Vende $100.000, Crece $200.000) y en Crece las licencias ($185.000) y la reunión mensual ($150.000) para NBC; del resto sale el fondo de pauta y lo demás se reparte 50/50. Conversaciones extra 50/50.</p>
+      <p className="text-xs text-suave">Reglas: implementación del plan y de cada módulo 60 % aliado tecnológico y 40 % NBC. Mensualidad: primero el costo técnico y de soporte (Responde $75.000, Crece $111.000, y el costo estimado de cada módulo o sede); del resto sale el fondo de pauta y lo demás se reparte 50/50. Conversaciones extra 50/50. Pendiente: confirmar con NBC el reparto de los módulos.</p>
 
       <section className="tarjeta p-5">
         <h2 className="mb-3 text-xl">Pagos del mes</h2>

@@ -1,5 +1,14 @@
 // Íconos de línea (24×24, trazo 1.8) para el menú y las tarjetas.
 const P: Record<string, string> = {
+  caja: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3',
+  contrato: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h3M14 18l1.5 1.5L18 16',
+  factura: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
+  camion: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  aliados: 'M8 11l3-3 3 2 3-3 4 4-6 6-4-3-3 3-5-5zM3 9l3-3',
+  produccion: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z',
+  modulos: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+  sede: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   tablero: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
   chats: 'M4 5h16v11H8l-4 4zM8 9h8M8 12h5',
   saber: 'M12 6c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5zM12 6v13.5',

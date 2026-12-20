@@ -1,19 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repartoImplementacion, repartoMensualidad, repartoExtras, comisionReferido } from '../lib/finanzas.ts';
+import { repartoImplementacion, repartoMensualidad, repartoExtras, comisionReferido, repartoModulo } from '../lib/finanzas.ts';
+import { PLANES } from '../lib/planes.ts';
 
-test('implementación 60/40 y arranque de Crece para NBC', () => {
+test('implementación 60/40', () => {
   assert.deepEqual(repartoImplementacion('responde'), { tecnologia: 294000, nbc: 196000, fondoPauta: 0 });
-  const c = repartoImplementacion('crece'); // 1.890.000: 150.000 NBC, resto 1.740.000 en 60/40
-  assert.equal(c.tecnologia, 1044000); assert.equal(c.nbc, 150000 + 696000);
+  assert.deepEqual(repartoImplementacion('crece'), { tecnologia: 600000, nbc: 400000, fondoPauta: 0 });
 });
 
 test('mensualidad: costos primero, fondo de pauta y 50/50', () => {
-  const r = repartoMensualidad('responde', 149000, 10); // resto 94.000, fondo 9.400, mitades 42.300
-  assert.deepEqual(r, { tecnologia: 55000 + 42300, nbc: 42300, fondoPauta: 9400 });
-  const c = repartoMensualidad('crece', 890000, 0); // 200.000 tec, 335.000 NBC, resto 355.000
-  assert.equal(c.tecnologia + c.nbc, 890000); assert.equal(c.nbc, 335000 + 177500);
-  for (const p of ['responde', 'vende', 'crece'] as const) { const x = repartoMensualidad(p); assert.ok(Math.abs(x.tecnologia + x.nbc + x.fondoPauta - ({ responde: 149000, vende: 299000, crece: 890000 })[p]) <= 1); }
+  const r = repartoMensualidad('responde', 150000, 10); // costo 75.000, resto 75.000, fondo 7.500, mitades 33.750
+  assert.deepEqual(r, { tecnologia: 75000 + 33750, nbc: 33750, fondoPauta: 7500 });
+  const c = repartoMensualidad('crece', 300000, 0); // costo 111.000, resto 189.000
+  assert.deepEqual(c, { tecnologia: 111000 + 94500, nbc: 94500, fondoPauta: 0 });
+});
+
+test('módulos: el reparto suma el valor cobrado', () => {
+  const m = repartoModulo('caja', 75000, 10);
+  assert.ok(Math.abs(m.tecnologia + m.nbc + m.fondoPauta - 75000) <= 1);
 });
 
 test('extras 50/50 y comisión de referidos', () => {
@@ -21,9 +25,8 @@ test('extras 50/50 y comisión de referidos', () => {
   assert.deepEqual(comisionReferido({ implementacion: 10000000, mensualidad: 1000000, pct_implementacion: 20, pct_mensualidad: 15 }), { unaVez: 2000000, mensual: 150000 });
 });
 
-import { PLANES } from '../lib/planes.ts';
 test('los valores por defecto del reparto son los de los planes', () => {
-  for (const p of ['responde', 'vende', 'crece'] as const) {
+  for (const p of ['responde', 'crece'] as const) {
     const i = repartoImplementacion(p), m = repartoMensualidad(p, undefined, 0);
     assert.equal(i.tecnologia + i.nbc, PLANES[p].implementacion);
     assert.ok(Math.abs(m.tecnologia + m.nbc - PLANES[p].mensualidad) <= 1);

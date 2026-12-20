@@ -1,6 +1,7 @@
 // Cobro de NBC a sus negocios: implementación, mensualidad y conversaciones extra; pausa por cartera.
 import { admin } from './supabase';
 import { PLANES, IVA, conIva, pesos, type Plan } from './planes';
+import { MODULOS, MARGEN_IA_MARKETING, implementacionModulo, mensualidad, esModulo } from './modulos';
 import { crearEnlace, referencia, type Pasarela } from './pagos';
 import { enviarPlantilla, enviarTexto } from './whatsapp';
 
@@ -11,8 +12,8 @@ export const DIAS_CARTERA = 15; // a los 15 días sin pagar se pausa el servicio
 const hoy = () => new Date(Date.now() - 5 * 3600e3); // fecha de Bogotá
 const fecha = (d: Date) => d.toISOString().slice(0, 10);
 
-export async function facturar(sb: SB, n: { id: string; nombre: string; plan: Plan; dueno_whatsapp: string | null }, concepto: 'implementacion' | 'mensualidad' | 'extras', periodo: string, valor: number, detalle: string) {
-  const { data: ya } = await sb.from('facturas_nbc').select('id').eq('negocio_id', n.id).eq('concepto', concepto).eq('periodo', periodo).maybeSingle();
+export async function facturar(sb: SB, n: { id: string; nombre: string; plan: Plan; dueno_whatsapp: string | null }, concepto: 'implementacion' | 'mensualidad' | 'extras' | 'modulo', periodo: string, valor: number, detalle: string, clave = '', lineas?: unknown) {
+  const { data: ya } = await sb.from('facturas_nbc').select('id').eq('negocio_id', n.id).eq('concepto', concepto).eq('periodo', periodo).eq('clave', clave).maybeSingle();
   if (ya || valor <= 0) return null;
   const ref = referencia('NBC');
   const total = conIva(valor);
@@ -25,7 +26,7 @@ export async function facturar(sb: SB, n: { id: string; nombre: string; plan: Pl
     } catch (e) { console.error('[factura enlace]', e); }
   }
   const vence = new Date(hoy().getTime() + DIAS_PARA_PAGAR * 864e5);
-  const { data: f } = await sb.from('facturas_nbc').insert({ negocio_id: n.id, concepto, periodo, valor, iva: total - valor, referencia: ref, url, vence: fecha(vence) }).select('id').single();
+  const { data: f } = await sb.from('facturas_nbc').insert({ negocio_id: n.id, concepto, periodo, clave, detalle: lineas ?? null, valor, iva: total - valor, referencia: ref, url, vence: fecha(vence) }).select('id').single();
   await avisarDueno(n.dueno_whatsapp, `Hola, ${n.nombre}: tu ${detalle} por ${pesos(total)} (IVA incluido) está lista. Vence el ${fecha(vence)}.${url ? ` Paga aquí: ${url}` : ''}`, [n.nombre, detalle, pesos(total), url ?? '']);
   return f?.id ?? null;
 }
@@ -52,8 +53,23 @@ export async function cicloFacturacion(sb: SB) {
     const plan = n.plan as Plan;
     // Implementación: una sola vez, al crear el negocio
     if (await facturar(sb, n, 'implementacion', fecha(new Date(n.created_at)), PLANES[plan].implementacion, `implementación del plan ${PLANES[plan].nombre}`)) r.creadas++;
-    // Mensualidad: desde que el agente está activo
-    if (n.estado === 'activo' && await facturar(sb, n, 'mensualidad', periodo, PLANES[plan].mensualidad, `mensualidad del plan ${PLANES[plan].nombre}`)) r.creadas++;
+    const [{ data: mods }, { count: sedes }] = await Promise.all([
+      sb.from('negocio_modulos').select('modulo, activo, desde, precio_mensual, precio_implementacion').eq('negocio_id', n.id),
+      sb.from('sedes').select('id', { count: 'exact', head: true }).eq('negocio_id', n.id).eq('activa', true),
+    ]);
+    // Implementación de cada módulo que se agregó (los del plan no se cobran aparte)
+    for (const mdl of mods ?? []) {
+      const v = mdl.activo ? implementacionModulo(plan, mdl) : 0;
+      if (v > 0 && esModulo(mdl.modulo) && await facturar(sb, n, 'modulo', String(mdl.desde), v, `implementación del módulo ${MODULOS[mdl.modulo].nombre}`, mdl.modulo)) r.creadas++;
+    }
+    // Mensualidad: desde que el agente está activo. Una sola factura: plan + módulos + sedes adicionales
+    const men = mensualidad(plan, mods ?? [], sedes ?? 1);
+    if (n.estado === 'activo' && await facturar(sb, n, 'mensualidad', periodo, men.total, `mensualidad (${men.lineas.map((l) => l.concepto).join(', ')})`, '', men.lineas)) r.creadas++;
+    // Marketing con IA: el consumo de IA del mes anterior, al costo más 30 %
+    const { data: piezas } = await sb.from('piezas_marketing').select('costo_usd').eq('negocio_id', n.id).gte('created_at', anterior.toISOString()).lt('created_at', new Date(periodo).toISOString());
+    const usd = (piezas ?? []).reduce((s2, x) => s2 + Number(x.costo_usd), 0);
+    const cop = Math.round(usd * Number(process.env.COSTO_TRM ?? 4000) * (1 + MARGEN_IA_MARKETING));
+    if (cop > 0 && await facturar(sb, n, 'extras', fecha(anterior), cop, `consumo de IA de marketing de ${fecha(anterior).slice(0, 7)}`, 'marketing')) r.creadas++;
     // Conversaciones extra del mes anterior
     const { data: cons } = await sb.from('consumo').select('cantidad').eq('negocio_id', n.id).eq('tipo', 'conversacion')
       .gte('created_at', anterior.toISOString()).lt('created_at', new Date(periodo).toISOString());

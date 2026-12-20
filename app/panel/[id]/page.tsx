@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { usuario } from '@/lib/supabase';
 import { calcular } from '@/lib/indicadores';
+import { modulosNegocio } from '@/lib/api';
 import { INDICADORES, incluyePlan, PLANES, type Plan } from '@/lib/planes';
 import { avance, type Datos } from '@/lib/formulario';
 import Icono from '@/components/Icono';
@@ -27,7 +28,8 @@ export default async function Tablero({ params, searchParams }: { params: Promis
     { ok: ['pruebas', 'activo'].includes(n!.estado), texto: 'Configuración y 20 preguntas de prueba', ruta: 'pruebas' },
     { ok: n!.agente_activo, texto: n!.agente_activo ? 'Agente activo' : 'Activación del agente', ruta: 'pruebas' },
   ];
-  const bloqueados = INDICADORES.filter((i) => !incluyePlan(plan, i.desde));
+  const modulos = await modulosNegocio(sb, id, plan);
+  const bloqueados = INDICADORES.filter((i) => !incluyePlan(plan, i.desde) || (i.modulo && !modulos.has(i.modulo)));
   const hechos = pasos.filter((p) => p.ok).length;
   const conv = ind.conversaciones?.detalle as { porHora: number[]; porDia: { fecha: string; n: number }[]; nocturnas: number } | undefined;
   const temp = ind.temperatura?.detalle as { frio: number; tibio: number; caliente: number } | undefined;
@@ -94,7 +96,7 @@ export default async function Tablero({ params, searchParams }: { params: Promis
           {!alertas?.length && <li className="py-2 text-sm text-suave">Sin alertas</li>}
         </ul>
       </section>
-      {bloqueados.length > 0 && <p className="rounded-xl bg-primario-suave p-4 text-sm text-primario-oscuro">Con un plan superior también verías: {bloqueados.map((b) => b.nombre).join(', ')}. <Link href={`/panel/${id}/pagos`} className="font-semibold underline">Ver planes</Link></p>}
+      {bloqueados.length > 0 && <p className="rounded-xl bg-primario-suave p-4 text-sm text-primario-oscuro">Con Crece o el módulo de pauta también verías: {bloqueados.map((b) => b.nombre).join(", ")}. <Link href={`/panel/${id}/modulos`} className="font-semibold underline">Ver módulos</Link></p>}
     </div>
   );
 }

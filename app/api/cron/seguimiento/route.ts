@@ -2,15 +2,17 @@ import { json, cronValido } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { enviarPlantilla } from '@/lib/whatsapp';
 
-// Vende y Crece: seguimiento automático por WhatsApp (Instagram y Messenger no permiten escribir pasadas 24 horas) a quien no respondió (24 horas, 3 días, 7 días) con plantilla aprobada.
+// Módulo de remarketing: seguimiento automático por WhatsApp (Instagram y Messenger no permiten escribir pasadas 24 horas) a quien no respondió (24 horas, 3 días, 7 días) con plantilla aprobada.
 const ESPERAS = [24, 72, 168];
 
 export async function GET(req: Request) {
   if (!cronValido(req)) return json({ error: 'No autorizado' }, 401);
   const sb = admin();
-  const { data: negocios } = await sb.from('negocios').select('id, phone_number_id, wa_token, plantilla_seguimiento').eq('estado', 'activo').in('plan', ['vende', 'crece']).not('plantilla_seguimiento', 'is', null);
+  const { data: negocios } = await sb.from('negocios').select('id, phone_number_id, wa_token, plantilla_seguimiento').eq('estado', 'activo').not('plantilla_seguimiento', 'is', null);
+  const { data: conModulo } = await sb.from('negocio_modulos').select('negocio_id').eq('modulo', 'remarketing').eq('activo', true);
+  const ids = new Set((conModulo ?? []).map((x) => x.negocio_id));
   let enviados = 0;
-  for (const n of negocios ?? []) {
+  for (const n of (negocios ?? []).filter((x) => ids.has(x.id))) {
     const { data: contactos } = await sb.from('contactos').select('id, wa_id, nombre, ultimo_mensaje_at')
       .eq('negocio_id', n.id).eq('canal', 'whatsapp').in('etapa', ['conversando', 'interesado', 'negociando']).eq('en_humano', false).not('consentimiento_at', 'is', null).eq('comercial', true)
       .lte('ultimo_mensaje_at', new Date(Date.now() - 24 * 3600e3).toISOString()).limit(200);

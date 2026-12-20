@@ -4,16 +4,15 @@ import { faltantes, pares, avance, pasosDelPlan, textoFormulario } from '../lib/
 import { conIva, incluyePlan, PLANES } from '../lib/planes.ts';
 
 test('precios con IVA coinciden con la propuesta', () => {
-  assert.equal(conIva(PLANES.responde.mensualidad), 177310);
-  assert.equal(conIva(PLANES.vende.mensualidad), 355810);
-  assert.equal(conIva(PLANES.crece.mensualidad), 1059100);
+  assert.equal(conIva(PLANES.responde.mensualidad), 178500);
+  assert.equal(conIva(PLANES.crece.mensualidad), 357000);
   assert.equal(conIva(PLANES.responde.implementacion), 583100);
-  assert.equal(conIva(PLANES.crece.implementacion), 2249100);
+  assert.equal(conIva(PLANES.crece.implementacion), 1190000);
 });
 
-test('el paso 10 solo aparece en Vende y Crece', () => {
-  assert.equal(pasosDelPlan('responde').length, 9);
-  assert.equal(pasosDelPlan('vende').length, 10);
+test('los dos planes llenan los 10 pasos', () => {
+  assert.equal(pasosDelPlan('responde').length, 10);
+  assert.equal(pasosDelPlan('crece').length, 10);
 });
 
 test('avisa lo que falta antes de enviar', () => {
@@ -32,7 +31,7 @@ test('no usa chats sin autorización', () => {
 });
 
 test('indicadores por plan', () => {
-  assert.ok(incluyePlan('crece', 'vende'));
-  assert.ok(!incluyePlan('responde', 'vende'));
+  assert.ok(incluyePlan('crece', 'responde'));
+  assert.ok(!incluyePlan('responde', 'crece'));
   assert.ok(avance({}, 'responde') === 0);
 });

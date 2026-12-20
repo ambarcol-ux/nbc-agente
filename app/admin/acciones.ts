@@ -3,6 +3,7 @@ import { invitarUsuario } from '@/lib/invitar';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { admin, sesion, usuario } from '@/lib/supabase';
+import { LISTA_MODULOS } from '@/lib/modulos';
 
 async function soloAdmin() {
   const s = await sesion();
@@ -19,6 +20,9 @@ export async function crearNegocio(f: FormData) {
   }).select('id').single();
   if (error || !n) throw new Error(error?.message ?? 'No se pudo crear');
   await sb.from('formularios').insert({ negocio_id: n.id, datos: { nombre: String(f.get('nombre')) } });
+  await sb.from('sedes').insert({ negocio_id: n.id, nombre: 'Principal', principal: true });
+  const mods = f.getAll('modulos').map(String).filter((m) => (LISTA_MODULOS as string[]).includes(m));
+  if (mods.length) await sb.from('negocio_modulos').insert(mods.map((modulo) => ({ negocio_id: n.id, modulo })));
   const correo = String(f.get('correo') ?? '').trim();
   if (correo) {
     const userId = await invitarUsuario(correo);
@@ -90,4 +94,23 @@ export async function estadoTicket(f: FormData) {
   const ahora = new Date().toISOString();
   await sb.from('tickets').update({ estado, ...(t && !t.primera_respuesta_at ? { primera_respuesta_at: ahora } : {}), ...(estado === 'resuelto' ? { resuelto_at: ahora } : {}) }).eq('id', id);
   revalidatePath('/admin/soporte');
+}
+
+/** Activa o desactiva los módulos de un negocio (los que pide desde el panel o los que vende NBC). */
+export async function guardarModulos(f: FormData) {
+  await soloAdmin();
+  const id = String(f.get('negocio_id'));
+  const sb = await usuario();
+  const elegidos = new Set(f.getAll('modulos').map(String));
+  const { data: actuales } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', id);
+  for (const m of LISTA_MODULOS) {
+    const ya = (actuales ?? []).find((x) => x.modulo === m);
+    const precio = f.get(`precio_${m}`) ? Number(f.get(`precio_${m}`)) : null;
+    const precioImpl = f.get(`impl_${m}`) ? Number(f.get(`impl_${m}`)) : null;
+    if (elegidos.has(m) && !ya) await sb.from('negocio_modulos').insert({ negocio_id: id, modulo: m, activo: true, precio_mensual: precio, precio_implementacion: precioImpl });
+    else if (ya) await sb.from('negocio_modulos').update({ activo: elegidos.has(m), ...(precio !== null ? { precio_mensual: precio } : {}), ...(precioImpl !== null ? { precio_implementacion: precioImpl } : {}) }).eq('negocio_id', id).eq('modulo', m);
+  }
+  await sb.from('solicitudes_modulo').update({ estado: 'activado' }).eq('negocio_id', id).eq('estado', 'pendiente').in('modulo', [...elegidos]);
+  revalidatePath('/admin/modulos');
+  revalidatePath(`/panel/${id}`, 'layout');
 }

@@ -1,4 +1,7 @@
 import { admin, usuario } from '@/lib/supabase';
+import { modulosNegocio } from '@/lib/api';
+import Link from 'next/link';
+import { MODULOS } from '@/lib/modulos';
 import ConectarRedes from '@/components/ConectarRedes';
 import { guardarAgenda, desconectarGoogle, guardarPasarela } from './acciones';
 
@@ -9,10 +12,7 @@ export default async function Integraciones({ params, searchParams }: { params: 
   const { google } = await searchParams;
   const { data: v } = await (await usuario()).from('negocios').select('id, plan').eq('id', id).single();
   if (!v) return null;
-  if (v.plan === 'responde') return (
-    <div className="tarjeta max-w-2xl p-6"><h1 className="text-3xl">Integraciones</h1>
-      <p className="mt-3 text-suave">Instagram, Messenger, agenda de citas con Google Calendar y enlace de pago en el chat vienen en los planes Vende y Crece. Escríbenos por soporte para subir de plan.</p></div>
-  );
+  const modulos = await modulosNegocio(await usuario(), id, v.plan);
   // Columnas privadas (tokens y llaves): se leen en el servidor y solo se muestra si están conectadas
   const { data: n } = await admin().from('negocios').select('fb_page_id, ig_id, page_token, google_refresh_token, google_calendario, agenda, pasarela, pasarela_llave').eq('id', id).single();
   const agenda = (n?.agenda ?? { duracion_min: 60, dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }) as { duracion_min: number; dias: number[]; desde: string; hasta: string };
@@ -24,8 +24,9 @@ export default async function Integraciones({ params, searchParams }: { params: 
       <h1 className="text-3xl">Integraciones</h1>
       <ConectarRedes negocioId={id} actual={n?.page_token ? `Conectado${n.ig_id ? ' · Instagram y Messenger' : ' · Messenger'}` : null} />
 
-      <section className="tarjeta p-6">
+      {!modulos.has('agenda') ? <section className="tarjeta p-6"><h2 className="text-2xl">Agenda de citas (Google Calendar)</h2><p className="mt-2 text-sm text-suave">Viene con el módulo {MODULOS.agenda.nombre}. <Link href={`/panel/${id}/modulos`} className="underline">Ver módulos</Link></p></section> : <section className="tarjeta p-6">
         <h2 className="text-2xl">Agenda de citas (Google Calendar)</h2>
+        <p className="mt-2 text-sm text-suave">Opcional: sin Google Calendar el agente usa la agenda interna del panel.</p>
         <p className="mt-2 text-sm text-suave">El agente ofrece en el chat solo los horarios libres de tu calendario y deja la cita creada.</p>
         {google === 'ok' && <p className="mt-2 text-sm text-primario-oscuro">¡Google Calendar conectado!</p>}
         {google === 'error' && <p className="mt-2 text-sm text-red-300">No se pudo conectar Google Calendar. Inténtalo de nuevo.</p>}
@@ -40,9 +41,9 @@ export default async function Integraciones({ params, searchParams }: { params: 
           <div className="flex flex-wrap gap-3 sm:col-span-4">{DIAS.map((d, i) => <label key={d} className="flex items-center gap-1 text-sm"><input type="checkbox" name="dias" value={i} defaultChecked={agenda.dias.includes(i)} />{d}</label>)}</div>
           <button className="boton boton-linea sm:col-span-1">Guardar horario</button>
         </form>
-      </section>
+      </section>}
 
-      <section className="tarjeta p-6">
+      {!modulos.has('pagos') ? <section className="tarjeta p-6"><h2 className="text-2xl">Enlace de pago en el chat</h2><p className="mt-2 text-sm text-suave">Viene con el módulo {MODULOS.pagos.nombre}. <Link href={`/panel/${id}/modulos`} className="underline">Ver módulos</Link></p></section> : <section className="tarjeta p-6">
         <h2 className="text-2xl">Enlace de pago en el chat</h2>
         <p className="mt-2 text-sm text-suave">Cuando el cliente decide comprar, el agente le envía un enlace de pago y la venta queda registrada al confirmarse el pago. El dinero llega directo a tu cuenta de la pasarela.</p>
         <form action={guardarPasarela.bind(null, id)} className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -53,7 +54,7 @@ export default async function Integraciones({ params, searchParams }: { params: 
           <button className="boton boton-linea">Guardar</button>
         </form>
         {avisoPago && <p className="mt-4 text-sm text-suave">En tu pasarela, configura esta dirección de eventos o webhooks: <code className="text-primario-oscuro">{avisoPago}</code></p>}
-      </section>
+      </section>}
     </div>
   );
 }

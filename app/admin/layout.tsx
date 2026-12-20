@@ -8,6 +8,7 @@ import BarraSuperior from '@/components/BarraSuperior';
 const SECCIONES: ItemMenu[] = [
   { ruta: '', nombre: 'Clientes', icono: 'clientes', grupo: 'Negocios' },
   { ruta: 'nuevo', nombre: 'Cliente nuevo', icono: 'nuevo', grupo: 'Negocios' },
+  { ruta: 'modulos', nombre: 'Módulos', icono: 'modulos', grupo: 'Negocios' },
   { ruta: 'soporte', nombre: 'Soporte', icono: 'soporte', grupo: 'Negocios' },
   { ruta: 'instrucciones', nombre: 'Neuroventas', icono: 'neuro', grupo: 'Agente' },
   { ruta: 'plantillas', nombre: 'Plantillas por sector', icono: 'plantillas', grupo: 'Agente' },

@@ -1,0 +1,73 @@
+// Módulos que el negocio agrega encima de su plan. Precios en pesos antes de IVA.
+// Cada módulo se activa por negocio (tabla negocio_modulos) y todos sus datos llevan negocio_id: es multiempresa.
+import type { Plan } from './planes.ts';
+import { PLANES } from './planes.ts';
+
+export type Modulo =
+  | 'remarketing' | 'pauta' | 'pagos' | 'alertas'
+  | 'inventario' | 'agenda' | 'contratos' | 'caja' | 'facturacion' | 'personas'
+  | 'gerencial' | 'marketing' | 'proveedores' | 'aliados' | 'produccion';
+
+export type InfoModulo = {
+  nombre: string; incluye: string;
+  /** null = se cotiza */
+  mensual: number | null; implementacion: number | null;
+  grupo: 'Ventas' | 'Operación' | 'Administración' | 'Crecimiento';
+  ruta: string; icono: string;
+};
+
+export const MODULOS: Record<Modulo, InfoModulo> = {
+  remarketing: { nombre: 'Remarketing', incluye: 'Mensajes de seguimiento a clientes que no compraron (24 horas, 3 días, 7 días) y campañas por etapa con plantillas aprobadas', mensual: 75000, implementacion: 190000, grupo: 'Ventas', ruta: 'campanas', icono: 'campanas' },
+  pauta: { nombre: 'Origen por anuncio y pauta', incluye: 'Qué anuncio trajo cada chat y resultados de la pauta en Meta: costo por cliente, costo por venta y retorno', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'pauta', icono: 'grafica' },
+  pagos: { nombre: 'Enlace de pago', incluye: 'Cobro por Wompi, Bold o Mercado Pago dentro del chat', mensual: 50000, implementacion: 190000, grupo: 'Ventas', ruta: 'integraciones', icono: 'dinero' },
+  alertas: { nombre: 'Alertas de cliente caliente', incluye: 'Aviso inmediato al vendedor cuando un cliente está listo para comprar', mensual: 50000, implementacion: 0, grupo: 'Ventas', ruta: '', icono: 'fuego' },
+  inventario: { nombre: 'Inventario y disponibilidad', incluye: 'Inventario por sede, agenda de cada artículo, traslados, mantenimiento y catálogo público', mensual: 75000, implementacion: 290000, grupo: 'Operación', ruta: 'inventario', icono: 'caja' },
+  agenda: { nombre: 'Agenda y citas', incluye: 'Agendamiento en línea conectado a la IA, primeras visitas, llegada con QR y recordatorios', mensual: 50000, implementacion: 190000, grupo: 'Operación', ruta: 'agenda', icono: 'calendario' },
+  contratos: { nombre: 'Contratos y firma', incluye: 'Contratos con firma digital y PDF, abonos, cláusulas editables e historial', mensual: 75000, implementacion: 290000, grupo: 'Operación', ruta: 'contratos', icono: 'contrato' },
+  caja: { nombre: 'Caja y finanzas', incluye: 'Cierres de caja, bancos y conciliación, cuentas por cobrar, gastos, depósitos y estado de resultados', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'caja', icono: 'finanzas' },
+  facturacion: { nombre: 'Facturación electrónica (Siigo)', incluye: 'Factura, recibos, anticipos, nota crédito y documento soporte. El negocio paga su licencia de Siigo', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'facturacion', icono: 'factura' },
+  personas: { nombre: 'Personas', incluye: 'Asistencia, nómina, contratos laborales, vacaciones e incapacidades', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'personas', icono: 'equipo' },
+  gerencial: { nombre: 'Tablero gerencial', incluye: 'Tablero en tiempo real, embudo por sede, metas y semáforo por sede', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'gerencial', icono: 'tablero' },
+  marketing: { nombre: 'Marketing con IA', incluye: 'Contenido para redes, correos y promociones, e informe de anuncios. El consumo de IA se cobra aparte, al costo más 30 %', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'marketing', icono: 'neuro' },
+  proveedores: { nombre: 'Proveedores y compras', incluye: 'Gestión de proveedores, portal del proveedor, pagos y compras de inventario', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'proveedores', icono: 'camion' },
+  aliados: { nombre: 'Aliados y referidos', incluye: 'Portal de aliados, códigos de descuento, clientes referidos y comisiones', mensual: 50000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'aliados', icono: 'aliados' },
+  produccion: { nombre: 'Producción a la medida', incluye: 'Órdenes de trabajo por etapas para arreglos, confección u otro proceso propio del negocio', mensual: null, implementacion: null, grupo: 'Operación', ruta: 'produccion', icono: 'produccion' },
+};
+
+export const LISTA_MODULOS = Object.keys(MODULOS) as Modulo[];
+export const esModulo = (m: string): m is Modulo => m in MODULOS;
+
+/** Sede adicional (la primera viene con el plan). */
+export const SEDE_ADICIONAL = 50000;
+/** Margen sobre el costo de la IA de marketing. */
+export const MARGEN_IA_MARKETING = 0.3;
+
+export const incluidoEnPlan = (plan: Plan, m: Modulo) => (PLANES[plan]?.modulos ?? []).includes(m);
+
+type Activo = { modulo: string; activo: boolean; precio_mensual?: number | null; precio_implementacion?: number | null };
+
+/** Módulos que el negocio puede usar: los del plan más los activados. */
+export function modulosDe(plan: Plan, filas: Activo[]): Set<Modulo> {
+  const s = new Set<Modulo>((PLANES[plan]?.modulos ?? []) as Modulo[]);
+  for (const f of filas) if (f.activo && esModulo(f.modulo)) s.add(f.modulo);
+  return s;
+}
+
+/** Mensualidad del mes: plan + módulos que no vienen en el plan + sedes adicionales. */
+export function mensualidad(plan: Plan, filas: Activo[], sedes: number) {
+  const lineas: { clave: string; concepto: string; valor: number }[] = [{ clave: 'plan', concepto: `Plan ${PLANES[plan].nombre}`, valor: PLANES[plan].mensualidad }];
+  for (const f of filas) {
+    if (!f.activo || !esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo)) continue;
+    const valor = f.precio_mensual ?? MODULOS[f.modulo].mensual ?? 0; // producción a la medida: precio cotizado
+    if (valor > 0) lineas.push({ clave: f.modulo, concepto: `Módulo ${MODULOS[f.modulo].nombre}`, valor });
+  }
+  const extra = Math.max(0, sedes - 1);
+  if (extra) lineas.push({ clave: 'sede', concepto: `${extra} sede${extra > 1 ? 's' : ''} adicional${extra > 1 ? 'es' : ''}`, valor: extra * SEDE_ADICIONAL });
+  return { lineas, total: lineas.reduce((s, l) => s + l.valor, 0) };
+}
+
+/** Valor de implementación de un módulo (0 si viene en el plan). */
+export function implementacionModulo(plan: Plan, f: Activo) {
+  if (!esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo)) return 0;
+  return f.precio_implementacion ?? MODULOS[f.modulo].implementacion ?? 0;
+}
