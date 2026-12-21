@@ -5,7 +5,8 @@ export type Liberacion = { tipo: 'proporcional' } | { tipo: 'firma' } | { tipo: 
 export type Regla = { proyecto_id: string | null; aliado_id: string | null; tipo: 'pct' | 'fijo'; valor: number | string; liberacion: Liberacion };
 export type EstadoLote = 'disponible' | 'separado' | 'vendido' | 'bloqueado';
 
-export const hoyBogota = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+/** Fecha en Colombia de un instante (por defecto, ahora). */
+export const hoyBogota = (ms = Date.now()) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
 export const esFecha = (t: string) => /^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(Date.parse(t)) && new Date(t).toISOString().slice(0, 10) === t;
 export const sumarDias = (f: string, d: number) => new Date(Date.parse(f) + d * 864e5).toISOString().slice(0, 10);
 export const diasEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);

@@ -30,7 +30,7 @@ export default async function Lotes({ params, searchParams }: { params: Promise<
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto"><h1 className="text-3xl">Lotes y comisiones</h1><p className="text-sm text-suave"><Link href={`/lotes/${id}`} target="_blank" className="underline">Ver la página pública de ventas</Link></p></div>
+        <div className="mr-auto"><h1 className="text-3xl">Lotes y comisiones</h1><p className="text-sm text-suave"><Link href={`/lotes/${id}`} target="_blank" className="underline">Ver la página pública de ventas</Link> · <Link href={`/panel/${id}/asistente`} className="underline">Preguntarle al asistente</Link></p></div>
         <nav className="flex flex-wrap gap-1 text-sm">{PESTANAS.map(([k, t]) => <Link key={k} href={k ? `?v=${k}` : '?'} className={`rounded-lg px-3 py-1.5 ${v === k || (v === 'vender' && !k) ? 'bg-primario text-white' : 'text-suave'}`}>{t}</Link>)}</nav>
       </div>
       {q.error && <p role="alert" className="tarjeta p-3 text-sm text-red-500">{q.error}</p>}
