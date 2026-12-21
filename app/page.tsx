@@ -2,7 +2,7 @@ import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import Autodiagnostico from '@/components/Autodiagnostico';
 import { PLANES, INDICADORES, conIva, pesos, type Plan } from '@/lib/planes';
-import { LISTA_MODULOS, MODULOS, SEDE_ADICIONAL } from '@/lib/modulos';
+import { MODULOS, MODULOS_CATALOGO, SEDE_ADICIONAL } from '@/lib/modulos';
 
 const COSTOS: Record<Plan, { filas: [string, string][]; nota: string }> = {
   responde: { filas: [['Mensajes de WhatsApp a Meta', '$0 a $10.000/mes'], ['Conversaciones extra', '$250 c/u']], nota: 'Normalmente, menos de $10.000 al mes.' },
@@ -94,7 +94,7 @@ export default function Inicio() {
           <div key={g} className="mt-8">
             <h3 className="text-2xl">{g}</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g).map((m) => (
+              {MODULOS_CATALOGO.filter((m) => MODULOS[m].grupo === g).map((m) => (
                 <div key={m} className="tarjeta p-5">
                   <h4 className="text-lg font-semibold">{MODULOS[m].nombre}</h4>
                   <p className="mt-1 text-sm text-suave">{MODULOS[m].incluye}.</p>

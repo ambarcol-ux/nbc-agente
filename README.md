@@ -81,7 +81,7 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 
 ## Supuestos para revisar con NBC
 
-- Lotes y comisiones: precio propuesto de $75.000/mes + $290.000 de implementación y costo técnico de $20.000 (`COSTO_MODULO`); falta que Andrés los confirme.
+- Lotes y comisiones es un desarrollo a la medida (`aMedida` en `lib/modulos.ts`): no sale en la página pública ni en el catálogo de otros negocios. Se activa en `/admin/modulos`, donde se escribe el valor acordado; sin valor, no se cobra. Costo técnico supuesto: $20.000 (`COSTO_MODULO`).
 - Lotes: la promesa base la debe revisar el abogado de cada negocio (linderos, fecha y notaría de la escritura, incumplimiento). El interés de las cuotas y la retención a las comisiones los define el negocio con su contador; por defecto van en 0.
 - Lotes: si una venta se anula, el vendedor conserva lo ya liquidado y no gana nada más. La devolución al cliente se registra a mano en Caja.
 - Punto de venta ($75.000/mes + $190.000 de implementación) y Asistencia y horas extra ($50.000/mes + $190.000): precios propuestos dentro del rango de $50.000 a $75.000 por módulo; falta que Andrés los confirme.
