@@ -7,10 +7,11 @@ const BOGOTA = -5; // Colombia no cambia de hora
 
 export type Agenda = { duracion_min: number; dias: number[]; desde: string; hasta: string };
 
-export function urlConexion(negocioId: string, origen: string) {
+/** state = id del negocio + número de un solo uso que también va en una cookie (evita conexiones forzadas, CSRF de OAuth). */
+export function urlConexion(negocioId: string, origen: string, nonce: string) {
   const q = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!, redirect_uri: `${origen}/api/google/callback`, response_type: 'code',
-    scope: ALCANCES, access_type: 'offline', prompt: 'consent', state: negocioId,
+    scope: ALCANCES, access_type: 'offline', prompt: 'consent', state: `${negocioId}.${nonce}`,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }

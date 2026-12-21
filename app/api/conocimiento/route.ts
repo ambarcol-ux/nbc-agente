@@ -1,5 +1,6 @@
 import { json, permiso } from '@/lib/api';
 import { leerCatalogo } from '@/lib/agente';
+import { bajarTextoPublico } from '@/lib/red';
 
 export const maxDuration = 300;
 
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   const archivo = f.get('archivo') as File | null;
   const url = String(f.get('url') ?? '').trim();
   const textoLibre = String(f.get('texto') ?? '').trim();
-  const titulo = String(f.get('titulo') ?? '') || archivo?.name || url || 'Información';
+  const titulo = (String(f.get('titulo') ?? '') || archivo?.name || url || 'Información').slice(0, 200);
 
   let tipo: 'pdf' | 'foto' | 'enlace' | 'texto' | 'excel' = 'texto';
   let entrada: Parameters<typeof leerCatalogo>[0] = { texto: textoLibre };
@@ -29,9 +30,9 @@ export async function POST(req: Request) {
   } else if (url) {
     tipo = 'enlace';
     if (!/^https?:\/\//i.test(url)) return json({ error: 'El enlace debe empezar por http' }, 400);
-    const r = await fetch(url, { headers: { 'User-Agent': 'NBC-Agente/1.0' } }).catch(() => null);
-    if (!r?.ok) return json({ error: 'No pudimos abrir el enlace' }, 400);
-    const html = await r.text();
+    // Solo páginas públicas de internet: nunca la red interna ni los metadatos del servidor
+    const html = await bajarTextoPublico(url);
+    if (html === null) return json({ error: 'No pudimos abrir el enlace. Debe ser una página pública de internet.' }, 400);
     entrada = { texto: html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120000) };
   } else if (!textoLibre) return json({ error: 'Sube un archivo, pega un enlace o escribe el texto' }, 400);
 

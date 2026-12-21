@@ -1,6 +1,7 @@
 // Marcar entrada o salida. Lo usan el QR de la sede (celular del empleado) y el equipo del negocio (panel).
 // La hora la pone el servidor; entrada o salida lo decide el servidor según haya una jornada abierta.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { esHash, hashPin, pinCoincide } from './pin.ts';
 import { createHash } from 'node:crypto';
 import { analizarJornada, evaluarUbicacion, tardanza, fechaLocal, type Excepcion, type Horario, type Ubicacion } from './asistencia.ts';
 
@@ -112,9 +113,11 @@ export async function verificarPin(sb: SupabaseClient, negocioId: string, emplea
   const { count } = await sb.from('intentos_marcacion').select('id', { count: 'exact', head: true }).eq('empleado_id', empleado.id).eq('motivo', 'pin').gte('created_at', desde);
   if ((count ?? 0) >= 5) return 'Demasiados intentos con PIN errado. Espera 15 minutos o pide ayuda a tu administrador';
   if (!empleado.pin) return 'Aún no tienes PIN. Pídeselo a tu administrador';
-  if (empleado.pin !== pin) {
+  if (!pinCoincide(empleado.pin, pin)) {
     await sb.from('intentos_marcacion').insert({ negocio_id: negocioId, sede_id: sedeId, empleado_id: empleado.id, motivo: 'pin', detalle: 'PIN incorrecto' });
     return 'PIN incorrecto';
   }
+  // PIN viejo en texto plano: se guarda como hash ahora que se sabe que es el correcto
+  if (!esHash(empleado.pin)) await sb.from('empleados').update({ pin: hashPin(pin) }).eq('id', empleado.id).eq('negocio_id', negocioId);
   return null;
 }

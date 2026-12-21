@@ -92,6 +92,10 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 - Bold: el aviso de pago se cruza por el id del enlace. Conviene probarlo en el modo de pruebas de Bold antes de salir.
 - Para atender el soporte por WhatsApp con el mismo agente, se puede crear un "negocio" de NBC con su número de soporte y cargarle como conocimiento la guía del panel.
 
+## Seguridad
+
+La auditoría, lo corregido y lo pendiente están en [SEGURIDAD.md](SEGURIDAD.md). Aplica `supabase/migrations/0008_seguridad.sql` después de las demás.
+
 ## Puesta en marcha
 
 1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes).

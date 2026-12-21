@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { randomBytes } from 'node:crypto';
 import { json, conModulo } from '@/lib/api';
 import { urlConexion } from '@/lib/agenda';
 
@@ -8,5 +10,7 @@ export async function GET(req: Request) {
   const id = u.searchParams.get('n');
   const p = await conModulo(id, 'agenda');
   if (!p) return json({ error: 'Sin permiso' }, 403);
-  redirect(urlConexion(p.negocio.id, u.origin));
+  const nonce = randomBytes(24).toString('hex');
+  (await cookies()).set('g_estado', nonce, { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/google', maxAge: 600 });
+  redirect(urlConexion(p.negocio.id, u.origin, nonce));
 }

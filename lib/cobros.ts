@@ -2,17 +2,32 @@
 import { admin } from './supabase';
 import { registrarVenta, canalDeContacto, alertar } from './procesar';
 import { pesos } from './planes';
+import { valorAlcanza } from './pagos';
 
 type SB = ReturnType<typeof admin>;
 
-/** Busca el cobro por la referencia o por el enlace, y lo marca pagado una sola vez. */
-export async function pagoConfirmado(sb: SB, buscar: { referencia?: string; url?: string; enlace?: string }, valor?: number) {
-  // 1. Cobro hecho por el agente en el chat
-  let q = sb.from('cobros_chat').select('id, negocio_id, contacto_id, valor, descripcion, estado, contacto:contactos(wa_id, canal, nombre)');
-  q = buscar.referencia ? q.eq('referencia', buscar.referencia) : buscar.enlace ? q.like('url', `%${buscar.enlace}%`) : q.eq('url', buscar.url!);
+/** Quién firmó el aviso: las llaves de un negocio (solo sus cobros del chat) o las de NBC (solo sus facturas). */
+export type Ambito = { negocioId: string } | 'nbc';
+
+/** Escapa los comodines de LIKE para buscar el enlace tal cual. */
+const literal = (t: string) => t.replace(/[\\%_]/g, (x) => `\\${x}`);
+
+
+/**
+ * Busca el cobro por la referencia o por el enlace, y lo marca pagado una sola vez.
+ * Un aviso firmado con las llaves de un negocio solo puede pagar cobros de ese negocio: así nadie
+ * con su propia cuenta de pasarela puede dar por pagada una factura de NBC ni un cobro de otro negocio.
+ */
+export async function pagoConfirmado(sb: SB, ambito: Ambito, buscar: { referencia?: string; url?: string; enlace?: string }, valor?: number) {
+  if (!buscar.referencia && !buscar.url && !buscar.enlace) return 'no_encontrado';
+  // 1. Cobro hecho por el agente en el chat (llaves del negocio)
+  if (ambito !== 'nbc') {
+  let q = sb.from('cobros_chat').select('id, negocio_id, contacto_id, valor, descripcion, estado, contacto:contactos(wa_id, canal, nombre)').eq('negocio_id', ambito.negocioId);
+  q = buscar.referencia ? q.eq('referencia', buscar.referencia) : buscar.enlace ? q.like('url', `%${literal(buscar.enlace)}%`) : q.eq('url', buscar.url!);
   const { data: c } = await q.maybeSingle();
   if (c) {
     if (c.estado === 'pagado') return 'repetido';
+    if (!valorAlcanza(valor, Number(c.valor))) return 'valor_incompleto';
     await sb.from('cobros_chat').update({ estado: 'pagado', pagado_at: new Date().toISOString() }).eq('id', c.id);
     await registrarVenta(sb, c.negocio_id, c.contacto_id, valor ?? Number(c.valor), 'agente');
     const k = c.contacto as unknown as { wa_id: string; canal: 'whatsapp' | 'instagram' | 'messenger'; nombre: string | null };
@@ -26,12 +41,15 @@ export async function pagoConfirmado(sb: SB, buscar: { referencia?: string; url?
     if (n) await alertar(sb, n, 'venta', `Pago recibido: ${pesos(valor ?? Number(c.valor))} de ${k.nombre ?? 'un cliente'}${c.descripcion ? ` (${c.descripcion})` : ''}.`);
     return 'cobro';
   }
-  // 2. Factura de NBC a uno de sus negocios
-  let f = sb.from('facturas_nbc').select('id, negocio_id, estado');
-  f = buscar.referencia ? f.eq('referencia', buscar.referencia) : buscar.enlace ? f.like('url', `%${buscar.enlace}%`) : f.eq('url', buscar.url!);
+  return 'no_encontrado';
+  }
+  // 2. Factura de NBC a uno de sus negocios (solo con las llaves de NBC)
+  let f = sb.from('facturas_nbc').select('id, negocio_id, estado, valor, iva');
+  f = buscar.referencia ? f.eq('referencia', buscar.referencia) : buscar.enlace ? f.like('url', `%${literal(buscar.enlace)}%`) : f.eq('url', buscar.url!);
   const { data: fa } = await f.maybeSingle();
   if (fa) {
     if (fa.estado === 'pagada') return 'repetido';
+    if (!valorAlcanza(valor, Number(fa.valor) + Number(fa.iva))) return 'valor_incompleto';
     await sb.from('facturas_nbc').update({ estado: 'pagada', pagada_at: new Date().toISOString() }).eq('id', fa.id);
     // Si estaba pausado por cartera y ya no debe nada, se reactiva
     const { count } = await sb.from('facturas_nbc').select('id', { count: 'exact', head: true }).eq('negocio_id', fa.negocio_id).in('estado', ['pendiente', 'vencida']).lt('vence', new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10));

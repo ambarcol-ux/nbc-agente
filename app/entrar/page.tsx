@@ -8,7 +8,7 @@ export default function Entrar() {
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setEstado('enviando');
-    const { error } = await navegador().auth.signInWithOtp({ email: correo, options: { emailRedirectTo: `${location.origin}/auth/callback` } });
+    const { error } = await navegador().auth.signInWithOtp({ email: correo, options: { emailRedirectTo: `${location.origin}/auth/callback`, shouldCreateUser: false } });
     setEstado(error ? 'error' : 'enviado');
   }
   return (
@@ -19,7 +19,7 @@ export default function Entrar() {
         <input className="campo mt-6" type="email" required placeholder="tucorreo@negocio.com" value={correo} onChange={(e) => setCorreo(e.target.value)} />
         <button className="boton boton-primario mt-4 w-full" disabled={estado === 'enviando'}>{estado === 'enviando' ? 'Enviando…' : 'Enviar enlace'}</button>
         {estado === 'enviado' && <p className="mt-4 text-sm text-primario-oscuro">Listo. Revisa tu correo y abre el enlace.</p>}
-        {estado === 'error' && <p className="mt-4 text-sm text-red-400">No pudimos enviar el enlace. Revisa el correo e intenta de nuevo.</p>}
+        {estado === 'error' && <p className="mt-4 text-sm text-red-400">No pudimos enviar el enlace. Revisa el correo; si aún no tienes cuenta, pide a NBC que te invite.</p>}
       </form>
     </main>
   );

@@ -29,17 +29,22 @@ export async function crearEnlace(pasarela: Pasarela, llave: string, e: Enlace):
 
 /** Firma de eventos de Wompi: SHA256 de los valores de signature.properties + timestamp + secreto de eventos. */
 export function firmaWompiValida(evento: { data: Record<string, unknown>; signature?: { properties: string[]; checksum: string }; timestamp: number }, secreto: string) {
-  if (!evento.signature) return false;
+  if (!evento?.signature || !Array.isArray(evento.signature.properties) || !evento.data) return false;
   const valor = (ruta: string) => ruta.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], evento.data);
   const cadena = evento.signature.properties.map((p) => String(valor(p) ?? '')).join('') + evento.timestamp + secreto;
-  return crypto.createHash('sha256').update(cadena).digest('hex').toUpperCase() === evento.signature.checksum.toUpperCase();
+  const a = Buffer.from(crypto.createHash('sha256').update(cadena).digest('hex').toUpperCase());
+  const b = Buffer.from(String(evento.signature.checksum ?? '').toUpperCase());
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export async function pagoMercadoPago(llave: string, id: string) {
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${llave}` } });
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${llave}` } });
   if (!r.ok) return null;
   const j = await r.json();
   return { estado: j.status as string, referencia: j.external_reference as string, valor: Number(j.transaction_amount) };
 }
 
 export const referencia = (prefijo: string) => `${prefijo}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`.toUpperCase();
+
+/** El valor pagado alcanza el cobrado (se tolera 1 peso por redondeo). Sin valor no se confirma. */
+export const valorAlcanza = (pagado: number | undefined, cobrado: number) => typeof pagado === 'number' && Number.isFinite(pagado) && pagado + 1 >= cobrado;
