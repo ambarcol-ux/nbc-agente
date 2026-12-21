@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { guardia, sedesDe } from '@/lib/guardia';
 import { CONTRATO_LABORAL, TIPOS_HORAS, horasAsistencia, liquidar, type Empleado, type Novedad } from '@/lib/nomina';
-import { marcar as marcarJornada } from '@/lib/marcacion';
+import { marcar as marcarJornada, verificarPin } from '@/lib/marcacion';
+import { hashPin, pinValido } from '@/lib/pin';
 import { registrarEnCaja } from '@/lib/caja';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
@@ -30,8 +31,12 @@ async function guardarEmpleado(negocioId: string, f: FormData) {
   if (!p) return;
   const id = String(f.get('id') || '');
   const fila = { nombre: String(f.get('nombre') || '').trim(), documento: String(f.get('documento') || '') || null, cargo: String(f.get('cargo') || '') || null, telefono: String(f.get('telefono') || '') || null, correo: String(f.get('correo') || '') || null,
-    salario: Number(f.get('salario')) || 0, tipo_contrato: String(f.get('tipo_contrato') || 'indefinido'), inicio: String(f.get('inicio') || hoy()), fin: String(f.get('fin') || '') || null, sede_id: String(f.get('sede_id') || '') || null, pin: String(f.get('pin') || '') || null, activo: f.get('activo') !== 'off' };
+    salario: Number(f.get('salario')) || 0, tipo_contrato: String(f.get('tipo_contrato') || 'indefinido'), inicio: String(f.get('inicio') || hoy()), fin: String(f.get('fin') || '') || null, sede_id: String(f.get('sede_id') || '') || null, activo: f.get('activo') !== 'off' } as Record<string, unknown>;
   if (!fila.nombre) return;
+  // El PIN solo se escribe (como hash): vacío deja el actual, y la casilla lo quita
+  const pin = String(f.get('pin') || '').trim();
+  if (pin) { if (!pinValido(pin)) throw new Error('El PIN debe tener de 4 a 8 números'); fila.pin = hashPin(pin); }
+  else if (f.get('quitar_pin') === 'on' || !id) fila.pin = null;
   if (id) await p.sb.from('empleados').update(fila).eq('id', id).eq('negocio_id', negocioId); else await p.sb.from('empleados').insert({ ...fila, negocio_id: negocioId });
   revalidatePath(ruta(negocioId));
 }
@@ -40,8 +45,9 @@ async function marcar(negocioId: string, f: FormData) {
   'use server';
   const p = await conModulo(negocioId, 'personas');
   if (!p) return;
-  const { data: e } = await p.sb.from('empleados').select('id, pin').eq('id', String(f.get('empleado_id'))).eq('negocio_id', negocioId).single();
-  if (!e || (e.pin && e.pin !== String(f.get('pin') || ''))) throw new Error('PIN incorrecto');
+  const { data: e } = await p.sb.from('empleados').select('id, pin, sede_id').eq('id', String(f.get('empleado_id'))).eq('negocio_id', negocioId).single();
+  if (!e) throw new Error('PIN incorrecto');
+  if (e.pin) { const err = await verificarPin(p.sb, negocioId, e, String(f.get('pin') || ''), e.sede_id); if (err) throw new Error(err); }
   await marcarJornada(p.sb, { negocioId, empleadoId: e.id, sedeId: null, origen: 'panel' });
   revalidatePath(ruta(negocioId));
 }
@@ -139,7 +145,8 @@ export default async function Personas({ params, searchParams }: { params: Promi
         <label><span className="etiqueta">Inicio</span><input name="inicio" type="date" defaultValue={e?.inicio} className="campo" /></label>
         <label><span className="etiqueta">Fin (término fijo)</span><input name="fin" type="date" defaultValue={e?.fin ?? ''} className="campo" /></label>
         <label><span className="etiqueta">Sede</span><select name="sede_id" defaultValue={e?.sede_id ?? ''} className="campo">{sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
-        <label><span className="etiqueta">PIN para marcar asistencia</span><input name="pin" defaultValue={e?.pin ?? ''} inputMode="numeric" className="campo" /></label>
+        <label><span className="etiqueta">PIN para marcar asistencia</span><input name="pin" type="password" autoComplete="new-password" inputMode="numeric" pattern="\d{4,8}" placeholder={e?.pin ? 'Ya tiene PIN. Escribe uno nuevo para cambiarlo' : '4 a 8 números'} className="campo" />
+          {e?.pin && <span className="mt-1 flex gap-2 text-xs text-suave"><input type="checkbox" name="quitar_pin" />Quitar el PIN</span>}</label>
         <label><span className="etiqueta">Estado</span><select name="activo" defaultValue={e?.activo === false ? 'off' : 'on'} className="campo"><option value="on">Activo</option><option value="off">Retirado</option></select></label>
         <button className="boton boton-primario">Guardar</button>
       </form>

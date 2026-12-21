@@ -20,6 +20,7 @@ secretos en el historial, dependencias, inyección CSV y abuso de formularios p�
 | 9 | **Medio.** Funciones de permisos (security definer) se podían llamar sin iniciar sesión, y el rol anónimo tenía permisos de escritura sobre las tablas (RLS lo frenaba, pero era una sola barrera). | `supabase/migrations/0008_seguridad.sql` | Se quita `execute` al rol anónimo y todo permiso de `anon` sobre las tablas de NBC. Vuelve a aplicar el ocultamiento de tokens por columna. |
 | 10 | **Bajo.** Inyección de fórmulas en el CSV de asistencia (nombres que empiezan por `=`, `+`, `-`, `@`). | `app/panel/[id]/asistencia/csv` | Se antepone `'` para que Excel lo trate como texto. |
 | 11 | **Bajo.** Firma de Wompi comparada sin tiempo constante; avisos sin validar tamaño, JSON ni id. | `lib/pagos.ts`, `app/api/pagos` | Comparación en tiempo constante, tope de 100 KB, JSON y ids validados. |
+| 13 | **Medio.** PIN de marcación en texto plano, visible en el formulario de Personas, y la marcación desde el panel sin límite de intentos. | `lib/pin.ts`, `lib/marcacion.ts`, `app/panel/[id]/personas` | El PIN se guarda con hash (scrypt con sal) y se compara en tiempo constante. Los PIN viejos se pasan a hash la primera vez que se usan bien. El formulario ya no lo muestra (vacío lo deja igual) y exige de 4 a 8 números. La marcación desde el panel usa el mismo bloqueo de 5 intentos. |
 | 12 | **Bajo.** Respuestas del panel sin validar acción, texto ni valor. | `app/api/conversacion` | Validación de acción, largo del texto (4096) y valor. |
 
 ## Lo que se revisó y está bien
@@ -34,7 +35,6 @@ secretos en el historial, dependencias, inyección CSV y abuso de formularios p�
 ## Pendiente (no se tocó)
 
 - Migración 0008 aplicada en Supabase el 21/12/2026. Falta aplicar la 0006.
-- **PIN de marcación en texto plano.** Hay bloqueo de 5 intentos cada 15 minutos; guardarlo como hash cambia el panel de Personas y Asistencia.
 - En Supabase Auth: desactivar "Allow new users to sign up" si las otras apps del proyecto no lo necesitan, y dejar solo las URL de redirección propias.
 - La CSP permite `'unsafe-inline'` en scripts (Next.js lo necesita sin nonces). Pasar a nonces más adelante.
 - Los avisos de pago de cada negocio en Wompi y Bold deben llevar `?n=<id del negocio>`; los de NBC, `?n=nbc` o nada.
