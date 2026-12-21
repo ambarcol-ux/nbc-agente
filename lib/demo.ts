@@ -2,6 +2,7 @@
 // para poder ver el panel, los chats, las conexiones y la administración. Nada sale a WhatsApp ni a Meta.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { mensualidad } from './modulos.ts';
+import { planCuotas, sumarMeses, textoLiberacion } from './lotes.ts';
 import { analizarJornada, fechaLocal, sumarDias, turnosDe, type Horario } from './asistencia.ts';
 
 export const DEMO = !process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.DEMO === '1';
@@ -234,6 +235,43 @@ function datos(): Record<string, Fila[]> {
   }
   t.intentos_marcacion = [{ id: uid(), negocio_id: N1, sede_id: S2, empleado_id: E2, motivo: 'ubicacion', detalle: 'Estás a 640 m de la sede; debes estar a menos de 80 m', distancia_m: 640, created_at: hace(26 * 60 + 5) },
     { id: uid(), negocio_id: N1, sede_id: S1, empleado_id: E1, motivo: 'pin', detalle: 'PIN incorrecto', distancia_m: null, created_at: hace(3 * 1440) }];
+
+  // ===== Lotes y comisiones (Altos del Llano) =====
+  const N4 = 'd1000000-0000-4000-8000-000000000004', S5 = 'd6000000-0000-4000-8000-000000000005', PL = 'da000000-0000-4000-8000-000000000001';
+  t.negocios.push({ ...base, id: N4, nombre: 'Altos del Llano Lotes', sector: 'servicios', plan: 'crece', estado: 'activo', agente_nombre: 'Mariana', agente_activo: true, wa_numero: '+57 312 555 0404', phone_number_id: 'demo4', google_refresh_token: null, pasarela: null, created_at: hace(80 * 1440) });
+  t.miembros.push({ user_id: DUENO, agencia_id: null, negocio_id: N4, rol: 'dueno' });
+  t.sedes.push({ id: S5, negocio_id: N4, nombre: 'Sala de ventas', direccion: 'Vía Acacías km 3, Villavicencio', telefono: null, principal: true, activa: true, codigo_marcacion: 'demoqraltos001', created_at: hace(80 * 1440) });
+  t.negocio_modulos.push(...['lotes', 'aliados', 'contratos', 'caja'].map((m) => ({ negocio_id: N4, modulo: m, activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(70 * 1440) })));
+  t.proyectos_lotes = [{ id: PL, negocio_id: N4, sede_id: S5, nombre: 'Altos del Llano', ubicacion: 'Vía Acacías, a 10 minutos de Villavicencio', descripcion: 'Lotes campestres con vías internas, agua y energía.', matricula: '230-000000', notaria: 'Segunda de Villavicencio', plano: null, separacion: 1000000, inicial_pct: 30, cuotas_max: 24, interes_mensual_pct: 0, publico: true, created_at: hace(75 * 1440) }];
+  t.lotes = [];
+  const lid = (i: number) => `db000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  for (let i = 0; i < 30; i++) {
+    const manzana = 'ABC'[Math.floor(i / 10)], numero = String((i % 10) + 1), area = 120 + (i % 3) * 15;
+    t.productos.push({ id: lid(i), negocio_id: N4, nombre: `Lote ${manzana}-${numero} · Altos del Llano`, sku: null, categoria: 'Altos del Llano', descripcion: `${area} m²`, modo: 'venta', precio: area * 400000, costo: 0, stock_minimo: 0, foto_url: null, publico: true, activo: true, created_at: hace(70 * 1440) });
+    t.lotes.push({ producto_id: lid(i), negocio_id: N4, proyecto_id: PL, manzana, numero, area_m2: area, linderos: null, matricula: null, poligono: null, bloqueado: i === 29, created_at: hace(70 * 1440) });
+  }
+  const V1 = 'dc000000-0000-4000-8000-000000000001', V2 = 'dc000000-0000-4000-8000-000000000002';
+  t.aliados.push({ id: V1, negocio_id: N4, nombre: 'Paula Moreno', telefono: '573201110001', correo: null, codigo: 'PAULA', descuento_pct: 0, comision_pct: 5, token_portal: 'demovendedor1', activo: true, created_at: hace(70 * 1440) },
+    { id: V2, negocio_id: N4, nombre: 'Iván Castro', telefono: '573201110002', correo: null, codigo: 'IVAN', descuento_pct: 0, comision_pct: 4, token_portal: 'demovendedor2', activo: true, created_at: hace(70 * 1440) });
+  t.reglas_comision = [{ id: uid(), negocio_id: N4, proyecto_id: PL, aliado_id: V2, tipo: 'pct', valor: 4, liberacion: { tipo: 'hitos', hitos: [{ pagado: 30, libera: 50 }, { pagado: 100, libera: 100 }] }, created_at: hace(60 * 1440) }];
+  t.ventas_lote = []; t.cuotas_lote = []; t.comisiones_lote = []; t.liquidaciones_comision = []; t.liquidacion_items = []; t.lotes_config = [];
+  // [lote, comprador, vendedor, hace cuántos días, cuotas ya pagadas, estado]
+  ([[2, 'Rosa Elena Díaz', V1, 65, 3, 'activa'], [7, 'Hernán Parra', V2, 70, 2, 'activa'], [14, 'Yenny Molina', V1, 40, 9, 'pagada'], [21, 'Óscar Beltrán', V2, 3, 1, 'separada']] as [number, string, string, number, number, string][]).forEach(([i, cliente, vend, d, pagas, estado], k) => {
+    const vid = `dd000000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`, cid = `de000000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`, kid = `d2000000-0000-4000-8000-${String(900 + k)}00000000`;
+    const precio = Number(t.productos.find((p) => p.id === lid(i))!.precio), f0 = dia(-d);
+    const plan = planCuotas({ precio, separacion: 1000000, inicial: precio * 0.3, cuotas: estado === 'pagada' ? 1 : 24, interesPct: 0, hoy: f0, fechaInicial: sumarDias(f0, 10), primeraCuota: sumarMeses(f0, 1) });
+    t.contactos.push({ id: kid, negocio_id: N4, canal: 'whatsapp', wa_id: `5731555600${10 + k}`, nombre: cliente, temperatura: 'caliente', etapa: estado === 'separada' ? 'negociando' : 'ganado', en_humano: false, origen: 'vendedor', aliado_id: vend, comercial: true, consentimiento_at: hace(d * 1440), ultimo_mensaje_at: hace(d * 60), created_at: hace(d * 1440 + 900), notas: null, valor_venta: precio });
+    t.contratos.push({ id: cid, negocio_id: N4, numero: k + 1, sede_id: S5, contacto_id: kid, plantilla_id: null, cliente_nombre: cliente, cliente_documento: null, cliente_telefono: `5731555600${10 + k}`, cliente_correo: null, detalle: `Lote, Altos del Llano`, valor: precio, cuerpo: `PROMESA DE COMPRAVENTA N.º ${k + 1}`, clausulas: [], estado: estado === 'separada' ? 'enviado' : 'firmado', token_firma: `demopromesa${k + 1}`, firma_png: null, firmado_at: estado === 'separada' ? null : hace((d - 5) * 1440), firmado_ip: null, created_at: hace(d * 1440) });
+    t.ventas_lote.push({ id: vid, negocio_id: N4, numero: k + 1, lote_id: lid(i), contacto_id: kid, contrato_id: cid, venta_id: null, cliente_nombre: cliente, precio_lista: precio, descuento: 0, precio, total: precio, interes_mensual_pct: 0, fecha_escritura: null, estado, separada_hasta: sumarDias(f0, 8), motivo_anulacion: null, anulada_at: null, user_id: null, created_at: hace(d * 1440) });
+    plan.forEach((c, j) => {
+      t.cuotas_lote.push({ id: uid(), negocio_id: N4, venta_id: vid, ...c, aviso_previo_at: null, aviso_mora_at: null });
+      if (j < pagas) t.abonos.push({ id: uid(), negocio_id: N4, contrato_id: cid, valor: c.valor, metodo: 'transferencia', fecha: c.vence > hoy ? hoy : c.vence, nota: null, created_at: hace(60) });
+    });
+    const pct = vend === V1 ? 5 : 4, liberacion = vend === V1 ? { tipo: 'proporcional' } : t.reglas_comision[0].liberacion;
+    t.comisiones_lote.push({ id: uid(), negocio_id: N4, venta_id: vid, aliado_id: vend, valor: Math.round(precio * pct / 100), detalle: `${pct} %, ${textoLiberacion(liberacion)}`, liberacion, created_at: hace(d * 1440) });
+  });
+  const ocupados = new Set(t.ventas_lote.map((x) => x.lote_id));
+  t.lotes.forEach((l) => t.existencias.push({ producto_id: l.producto_id, sede_id: S5, negocio_id: N4, cantidad: ocupados.has(l.producto_id) ? 0 : 1, en_mantenimiento: 0 }));
   return t;
 }
 

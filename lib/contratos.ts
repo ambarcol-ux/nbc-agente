@@ -5,8 +5,8 @@ export type Clausula = { titulo: string; texto: string };
 export const VARIABLES = ['negocio', 'cliente', 'documento', 'telefono', 'correo', 'detalle', 'valor', 'fecha', 'numero'] as const;
 
 /** Reemplaza {{variable}} en el texto. Las que no vienen quedan en blanco con una línea para llenar a mano. */
-export function llenar(texto: string, vars: Partial<Record<(typeof VARIABLES)[number], string>>) {
-  return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => (vars as Record<string, string | undefined>)[k]?.trim() || '__________');
+export function llenar(texto: string, vars: Partial<Record<(typeof VARIABLES)[number], string>> & Record<string, string | undefined>) {
+  return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k]?.trim() || '__________');
 }
 
 export const saldo = (valor: number, abonos: { valor: number | string }[]) => Math.max(0, Number(valor) - abonos.reduce((s, a) => s + Number(a.valor), 0));

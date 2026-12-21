@@ -45,6 +45,7 @@ Cómo funciona por dentro:
 | Módulo | Qué hace | Dónde |
 |---|---|---|
 | Punto de venta | Caja táctil por sede: categorías y búsqueda, cuadros grandes, descuento, pago en uno o varios medios con devuelta, recibo, turno de caja con base y cuadre, anulación con motivo. Descuenta el inventario de la sede y cada venta entra a Caja | `app/panel/[id]/pos`, `lib/pos.ts`, `lib/venta.ts`, `components/Terminal.tsx` |
+| Lotes y comisiones | Plano interactivo por proyecto (disponible, separado, vendido), separación y venta con plan de cuotas, promesa de compraventa para firmar, cartera y mora, avisos de cuota por WhatsApp con enlace de pago, reglas de comisión por vendedor o proyecto (según pagos, por hitos o al firmar), liquidación por corte, página pública con simulador y portal del vendedor | `app/panel/[id]/lotes`, `app/lotes/[id]`, `components/PortalLotes.tsx`, `lib/lotes.ts`, `lib/lotes-servidor.ts`, `app/api/cron/lotes` |
 | Asistencia y horas extra | QR por sede (`/marcar/[codigo]`) con documento, PIN y ubicación (radio de la sede), horarios semanales y turnos partidos o nocturnos, cambios puntuales, llegadas tarde, ausencias, jornadas por revisar y correcciones con motivo, horas extra detectadas con aprobación total o parcial, recargos nocturnos y dominicales con las fechas de la Ley 2466, reporte en CSV y paso a la nómina de Personas | `app/panel/[id]/asistencia`, `app/marcar/[codigo]`, `app/api/marcar`, `lib/asistencia.ts`, `lib/marcacion.ts`, `lib/festivos.ts` |
 | Remarketing | Seguimiento a 24 h, 3 y 7 días y campañas por etapa | `app/panel/[id]/campanas`, `app/api/cron/seguimiento` |
 | Origen por anuncio y pauta | De qué anuncio llegó cada cliente y lectura de Meta Ads | `app/panel/[id]/pauta`, `lib/pauta.ts` |
@@ -66,6 +67,8 @@ Los módulos conversan entre sí cuando están los dos: un abono de contrato, un
 
 Punto de venta y Asistencia también conversan con los demás: cada venta entra a Caja y descuenta el Inventario de la sede, y las extras aprobadas y los recargos de Asistencia pasan a la nómina de Personas. Sus tablas están en la migración `0006_pos_asistencia.sql`.
 
+**Lotes y comisiones** no repite lo que ya existe: el lote es un producto del Inventario, el comprador un contacto del CRM, el vendedor un aliado, la promesa un contrato y los pagos son abonos. Por eso necesita Inventario, Contratos y Aliados activos (Caja y Enlace de pago son opcionales). Migración `0009_lotes.sql`. Lo pagado, la mora y la comisión ganada no se guardan: se calculan siempre desde los abonos. La tarea diaria libera las separaciones vencidas sin pago, envía los avisos y arma la liquidación de cada corte. Para los avisos hay que aprobar en Meta una plantilla con 5 variables: nombre, lote, valor, fecha y cómo pagar.
+
 ## Lo que se tomó del ERP Ámbar
 
 - Las reglas del agente que funcionaron con clientes reales: primera respuesta corta y sin enlaces, no volver a saludar, disculpa si hubo demora, máximo 4 frases y un emoji, no decir que es una IA salvo que se lo pregunten, y la definición de cliente frío, tibio y caliente (`lib/whatsapp-ai.ts` del ERP).
@@ -78,6 +81,9 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 
 ## Supuestos para revisar con NBC
 
+- Lotes y comisiones es un desarrollo a la medida (`aMedida` en `lib/modulos.ts`): no sale en la página pública ni en el catálogo de otros negocios. Se activa en `/admin/modulos`, donde se escribe el valor acordado; sin valor, no se cobra. Costo técnico supuesto: $20.000 (`COSTO_MODULO`).
+- Lotes: la promesa base la debe revisar el abogado de cada negocio (linderos, fecha y notaría de la escritura, incumplimiento). El interés de las cuotas y la retención a las comisiones los define el negocio con su contador; por defecto van en 0.
+- Lotes: si una venta se anula, el vendedor conserva lo ya liquidado y no gana nada más. La devolución al cliente se registra a mano en Caja.
 - Punto de venta ($75.000/mes + $190.000 de implementación) y Asistencia y horas extra ($50.000/mes + $190.000): precios propuestos dentro del rango de $50.000 a $75.000 por módulo; falta que Andrés los confirme.
 - Asistencia: la idea de estos dos módulos viene del repositorio Nexora (github.com/Shadow7099/nexora-), que no tiene licencia. Sin licencia no se puede copiar su código, así que se escribieron desde cero con la misma funcionalidad. Lo que no se trajo: passkeys (huella o Face ID) y aprobación de celulares nuevos; aquí un celular distinto deja la marcación por revisar. El PIN se guarda como texto, igual que en Personas: conviene pasarlo a hash antes de salir.
 - Recargos y extras con fecha de vigencia (`lib/asistencia.ts`): nocturna desde las 7 p. m. desde el 25/12/2025, dominical 80 % / 90 % (1/7/2026) / 100 % (1/7/2027), jornada máxima 42 h desde el 15/7/2026. Conviene que el contador del negocio los revise.

@@ -4,7 +4,7 @@ import type { Plan } from './planes.ts';
 import { PLANES } from './planes.ts';
 
 export type Modulo =
-  | 'pos' | 'asistencia'
+  | 'pos' | 'asistencia' | 'lotes'
   | 'remarketing' | 'pauta' | 'pagos' | 'alertas'
   | 'inventario' | 'agenda' | 'contratos' | 'caja' | 'facturacion' | 'personas'
   | 'gerencial' | 'marketing' | 'proveedores' | 'aliados' | 'produccion';
@@ -15,11 +15,14 @@ export type InfoModulo = {
   mensual: number | null; implementacion: number | null;
   grupo: 'Ventas' | 'Operación' | 'Administración' | 'Crecimiento';
   ruta: string; icono: string;
+  /** Hecho para un cliente: no sale en la página pública ni se ofrece a otros negocios. */
+  aMedida?: boolean;
 };
 
 export const MODULOS: Record<Modulo, InfoModulo> = {
   pos: { nombre: 'Punto de venta', incluye: 'Caja táctil por sede con pagos mixtos y devuelta, recibo, turnos de caja con cuadre, anulaciones con motivo y descuento automático del inventario', mensual: 75000, implementacion: 190000, grupo: 'Ventas', ruta: 'pos', icono: 'pos' },
   asistencia: { nombre: 'Asistencia y horas extra', incluye: 'Marcación de entrada y salida con QR por sede y ubicación, horarios y turnos, llegadas tarde, horas extra con aprobación, recargos nocturnos y dominicales, y paso a la nómina', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'asistencia', icono: 'reloj' },
+  lotes: { nombre: 'Lotes y comisiones', incluye: 'Plano interactivo con lotes disponibles, separados y vendidos, plan de cuotas con avisos de pago por WhatsApp, promesa de compraventa automática, simulador público, portal de vendedores y liquidación de comisiones. Usa Inventario, Contratos y Aliados', mensual: null, implementacion: null, grupo: 'Ventas', ruta: 'lotes', icono: 'lotes', aMedida: true },
   remarketing: { nombre: 'Remarketing', incluye: 'Mensajes de seguimiento a clientes que no compraron (24 horas, 3 días, 7 días) y campañas por etapa con plantillas aprobadas', mensual: 75000, implementacion: 190000, grupo: 'Ventas', ruta: 'campanas', icono: 'campanas' },
   pauta: { nombre: 'Origen por anuncio y pauta', incluye: 'Qué anuncio trajo cada chat y resultados de la pauta en Meta: costo por cliente, costo por venta y retorno', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'pauta', icono: 'grafica' },
   pagos: { nombre: 'Enlace de pago', incluye: 'Cobro por Wompi, Bold o Mercado Pago dentro del chat', mensual: 50000, implementacion: 190000, grupo: 'Ventas', ruta: 'integraciones', icono: 'dinero' },
@@ -38,6 +41,8 @@ export const MODULOS: Record<Modulo, InfoModulo> = {
 };
 
 export const LISTA_MODULOS = Object.keys(MODULOS) as Modulo[];
+/** Los que se ofrecen a cualquier negocio (sin los hechos a la medida). */
+export const MODULOS_CATALOGO = LISTA_MODULOS.filter((m) => !MODULOS[m].aMedida);
 export const esModulo = (m: string): m is Modulo => m in MODULOS;
 
 /** Sede adicional (la primera viene con el plan). */

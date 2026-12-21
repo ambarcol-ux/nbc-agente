@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { textoFormulario } from './formulario';
 import { modulosDe, type Modulo } from './modulos';
 import { textoInventario } from './inventario';
+import { textoLotes } from './lotes-servidor';
 import type { Plan } from './planes';
 
 let cliente: Anthropic | null = null;
@@ -25,7 +26,7 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string, modu
   if (!modulos) { const { data: f } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', negocioId); modulos = modulosDe(n.plan as Plan, f ?? []); }
   // La agenda funciona con la agenda interna o con Google Calendar; los pagos necesitan la pasarela conectada
   const agenda = modulos.has('agenda'), pagos = modulos.has('pagos') && !!priv?.pasarela && !!priv?.pasarela_llave;
-  const [{ data: base }, { data: plantilla }, { data: form }, { data: kb }, { data: faq }, inventario, { data: servicios }, { data: aliados }] = await Promise.all([
+  const [{ data: base }, { data: plantilla }, { data: form }, { data: kb }, { data: faq }, inventario, { data: servicios }, { data: aliados }, lotes] = await Promise.all([
     sb.from('instrucciones_base').select('contenido').eq('agencia_id', n.agencia_id).eq('activa', true).maybeSingle(),
     sb.from('plantillas_sector').select('nombre, guion, objeciones').eq('agencia_id', n.agencia_id).eq('sector', n.sector).maybeSingle(),
     sb.from('formularios').select('datos').eq('negocio_id', negocioId).maybeSingle(),
@@ -34,6 +35,7 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string, modu
     modulos.has('inventario') ? textoInventario(sb, negocioId) : Promise.resolve(''),
     agenda ? sb.from('servicios').select('nombre, duracion_min, precio, primera_visita').eq('negocio_id', negocioId).eq('activo', true) : Promise.resolve({ data: null }),
     modulos.has('aliados') ? sb.from('aliados').select('codigo, descuento_pct').eq('negocio_id', negocioId).eq('activo', true) : Promise.resolve({ data: null }),
+    modulos.has('lotes') ? textoLotes(sb, negocioId) : Promise.resolve(''),
   ]);
 
   const partes = [
@@ -45,6 +47,7 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string, modu
     textoFormulario(form?.datos ?? {}),
     kb?.length ? '## Catálogo y documentos\n' + kb.map((k) => `### ${k.titulo}\n${k.contenido}`).join('\n\n') : '',
     inventario ? `## Inventario al día (úsalo para disponibilidad; no ofrezcas lo agotado)\n${inventario}` : '',
+    lotes ? `## Proyectos de lotes\n${lotes}\nComparte el enlace del plano cuando pregunte por ubicación, precios o cuotas. Si quiere separar o comprar un lote, marca atender_persona: la separación la hace una persona. No prometas valorización ni fechas de escritura.` : '',
     servicios?.length ? '## Servicios que se agendan\n' + servicios.map((x) => `- ${x.nombre}: ${x.duracion_min} min${x.precio ? `, $${Number(x.precio).toLocaleString('es-CO')}` : ''}${x.primera_visita ? ' (primera visita o valoración)' : ''}`).join('\n') : '',
     aliados?.length ? '## Códigos de aliados\nSi el cliente escribe uno de estos códigos, aplícale su descuento sobre los precios: ' + aliados.map((a) => `${a.codigo} (${a.descuento_pct} %)`).join(', ') + '. No digas los códigos si no los menciona.' : '',
     faq?.length ? '## Preguntas frecuentes aprobadas\n' + faq.map((f) => `P: ${f.pregunta}\nR: ${f.respuesta}`).join('\n\n') : '',

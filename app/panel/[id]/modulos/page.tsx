@@ -43,7 +43,7 @@ export default async function Modulos({ params }: { params: Promise<{ id: string
         <section key={g}>
           <h2 className="mb-3 text-xl">{g}</h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g).map((m) => {
+            {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g && (!MODULOS[m].aMedida || activos.has(m))).map((m) => {
               const info = MODULOS[m], activo = activos.has(m), enPlan = incluidoEnPlan(plan, m);
               return (
                 <article key={m} className="tarjeta flex flex-col p-5">

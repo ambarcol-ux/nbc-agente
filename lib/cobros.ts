@@ -3,6 +3,8 @@ import { admin } from './supabase';
 import { registrarVenta, canalDeContacto, alertar } from './procesar';
 import { pesos } from './planes';
 import { valorAlcanza } from './pagos';
+import { modulosNegocio } from './api';
+import { registrarPago } from './lotes-servidor';
 
 type SB = ReturnType<typeof admin>;
 
@@ -22,22 +24,26 @@ export async function pagoConfirmado(sb: SB, ambito: Ambito, buscar: { referenci
   if (!buscar.referencia && !buscar.url && !buscar.enlace) return 'no_encontrado';
   // 1. Cobro hecho por el agente en el chat (llaves del negocio)
   if (ambito !== 'nbc') {
-  let q = sb.from('cobros_chat').select('id, negocio_id, contacto_id, valor, descripcion, estado, contacto:contactos(wa_id, canal, nombre)').eq('negocio_id', ambito.negocioId);
+  let q = sb.from('cobros_chat').select('*, contacto:contactos(wa_id, canal, nombre)').eq('negocio_id', ambito.negocioId);
   q = buscar.referencia ? q.eq('referencia', buscar.referencia) : buscar.enlace ? q.like('url', `%${literal(buscar.enlace)}%`) : q.eq('url', buscar.url!);
   const { data: c } = await q.maybeSingle();
   if (c) {
     if (c.estado === 'pagado') return 'repetido';
     if (!valorAlcanza(valor, Number(c.valor))) return 'valor_incompleto';
     await sb.from('cobros_chat').update({ estado: 'pagado', pagado_at: new Date().toISOString() }).eq('id', c.id);
-    await registrarVenta(sb, c.negocio_id, c.contacto_id, valor ?? Number(c.valor), 'agente');
+    const { data: n } = await sb.from('negocios').select('id, plan, humano_whatsapp, wa_token, phone_number_id').eq('id', c.negocio_id).single();
+    if (c.venta_lote_id) {
+      // Cuota de un lote: es un abono de su promesa, no una venta nueva. Si no se puede aplicar (ya estaba pagada, por ejemplo), lo revisa una persona
+      try { await registrarPago(sb, c.negocio_id, await modulosNegocio(sb, c.negocio_id, n?.plan ?? 'responde'), c.venta_lote_id, { valor: Number(c.valor), metodo: 'otro', nota: `Enlace de pago ${c.referencia}`, origen: 'cobro_chat' }); }
+      catch (e) { console.error('[pago lote]', c.id, e); if (n) await alertar(sb, n, 'humano', `Entró un pago de ${pesos(Number(c.valor))} por enlace (${c.referencia}) y no se pudo aplicar a la cuota: ${(e as Error).message}`); }
+    } else await registrarVenta(sb, c.negocio_id, c.contacto_id, valor ?? Number(c.valor), 'agente');
     const k = c.contacto as unknown as { wa_id: string; canal: 'whatsapp' | 'instagram' | 'messenger'; nombre: string | null };
     const canal = await canalDeContacto(sb, c.negocio_id, k.canal);
-    const texto = `¡Recibimos tu pago de ${pesos(valor ?? Number(c.valor))}! Gracias por tu compra 🙌`;
+    const texto = `¡Recibimos tu pago de ${pesos(valor ?? Number(c.valor))}! ${c.venta_lote_id ? 'Gracias por tu pago' : 'Gracias por tu compra'} 🙌`;
     if (canal) {
       const id = await canal.texto(k.wa_id, texto).catch(() => undefined);
       await sb.from('mensajes').insert({ negocio_id: c.negocio_id, contacto_id: c.contacto_id, direccion: 'saliente', autor: 'sistema', texto, wa_message_id: id ?? null });
     }
-    const { data: n } = await sb.from('negocios').select('id, humano_whatsapp, wa_token, phone_number_id').eq('id', c.negocio_id).single();
     if (n) await alertar(sb, n, 'venta', `Pago recibido: ${pesos(valor ?? Number(c.valor))} de ${k.nombre ?? 'un cliente'}${c.descripcion ? ` (${c.descripcion})` : ''}.`);
     return 'cobro';
   }

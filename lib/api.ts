@@ -33,8 +33,8 @@ export async function conModulo(negocioId: string | null | undefined, modulo: Mo
   return mods.has(modulo) ? { ...p, modulos: mods } : null;
 }
 
-/** Siguiente consecutivo del negocio (contratos, compras, órdenes de trabajo). */
-export async function siguienteNumero(sb: SupabaseClient, tabla: 'contratos' | 'compras' | 'ordenes_trabajo', negocioId: string) {
+/** Siguiente consecutivo del negocio (contratos, compras, órdenes de trabajo, ventas de lotes). */
+export async function siguienteNumero(sb: SupabaseClient, tabla: 'contratos' | 'compras' | 'ordenes_trabajo' | 'ventas_lote', negocioId: string) {
   const { data } = await sb.from(tabla).select('numero').eq('negocio_id', negocioId).order('numero', { ascending: false }).limit(1).maybeSingle();
   return Number(data?.numero ?? 0) + 1;
 }
