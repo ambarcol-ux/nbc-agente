@@ -5,6 +5,8 @@ import { canalDeContacto, registrarVenta } from '@/lib/procesar';
 // Una persona del negocio responde desde el panel, toma la conversación o se la devuelve al agente.
 export async function POST(req: Request) {
   const { negocio_id, contacto_id, accion, texto, valor } = await req.json() as { negocio_id: string; contacto_id: string; accion: 'responder' | 'tomar' | 'devolver' | 'venta'; texto?: string; valor?: number };
+  if (!['responder', 'tomar', 'devolver', 'venta'].includes(accion) || (texto !== undefined && (typeof texto !== 'string' || texto.length > 4096))
+    || (valor !== undefined && (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0 || valor > 1e10))) return json({ error: 'Datos inválidos' }, 400);
   const p = await permiso(negocio_id);
   if (!p) return json({ error: 'Sin permiso' }, 403);
   const { data: c } = await p.sb.from('contactos').select('id, wa_id, canal').eq('id', contacto_id).eq('negocio_id', negocio_id).single();

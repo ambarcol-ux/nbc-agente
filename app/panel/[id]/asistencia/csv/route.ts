@@ -2,7 +2,8 @@ import { conModulo } from '@/lib/api';
 import { fechaLocal, resumenPeriodo, type Extra, type Jornada } from '@/lib/asistencia';
 import { horariosDe } from '@/lib/marcacion';
 
-const celda = (v: unknown) => { const t = String(v ?? ''); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+// Un texto que empieza por = + - @ se vuelve fórmula en Excel: se antepone ' para que quede como texto (inyección CSV)
+const celda = (v: unknown) => { const t0 = String(v ?? ''); const t = typeof v === 'string' && /^[=+\-@\t\r]/.test(t0) ? `'${t0}` : t0; return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const n = (x: number) => x.toFixed(2).replace('.', ',');
 
 // Reporte de asistencia en CSV (abre en Excel): resumen por persona y detalle de jornadas
