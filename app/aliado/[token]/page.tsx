@@ -3,14 +3,24 @@ import { admin } from '@/lib/supabase';
 import { modulosNegocio } from '@/lib/api';
 import { pesos } from '@/lib/planes';
 import { qr } from '@/lib/qr';
+import PortalLotes from '@/components/PortalLotes';
 
 // Portal del aliado: su código, el enlace para compartir, sus referidos y sus comisiones
-export default async function PortalAliado({ params }: { params: Promise<{ token: string }> }) {
+export default async function PortalAliado({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ r?: string }> }) {
   const { token } = await params;
   const sb = admin();
   const { data: a } = await sb.from('aliados').select('id, nombre, codigo, descuento_pct, comision_pct, activo, negocio_id, negocio:negocios(nombre, plan, wa_numero)').eq('token_portal', token).maybeSingle();
   const n = a?.negocio as unknown as { nombre: string; plan: string; wa_numero: string | null } | null;
-  if (!a || !a.activo || !n || !(await modulosNegocio(sb, a.negocio_id, n.plan)).has('aliados')) notFound();
+  if (!a || !a.activo || !n) notFound();
+  const modulos = await modulosNegocio(sb, a.negocio_id, n.plan);
+  if (!modulos.has('aliados')) notFound();
+  // Con el módulo de Lotes el portal es el del vendedor: plano, ventas y comisiones por cuotas
+  if (modulos.has('lotes')) return (
+    <main className="mx-auto max-w-4xl space-y-6 px-5 py-10">
+      <div><p className="text-sm text-suave">Vendedores de {n.nombre}</p><h1 className="text-4xl">Hola, {a.nombre}</h1></div>
+      <PortalLotes aliado={a} negocioId={a.negocio_id} token={token} resultado={(await searchParams).r} />
+    </main>
+  );
   const { data: refs } = await sb.from('referidos_aliado').select('cliente, valor_venta, comision, estado, created_at').eq('aliado_id', a.id).order('created_at', { ascending: false });
   const wa = String(n.wa_numero ?? '').replace(/\D/g, '');
   const enlace = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`Hola, vengo de parte de ${a.nombre}. Mi código es ${a.codigo}`)}` : null;

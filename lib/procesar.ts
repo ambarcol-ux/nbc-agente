@@ -179,7 +179,9 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
 
   // Aliados: si el cliente escribe el código de un aliado, queda como su referido
   if (modulos.has('aliados') && texto && !contacto.aliado_id) {
-    const aliado = await detectarCodigo(sb, negocio.id, texto);
+    // El código suele venir en el primer mensaje, antes de autorizar los datos: se busca también en los anteriores
+    const { data: previos } = await sb.from('mensajes').select('texto').eq('contacto_id', contacto.id).eq('direccion', 'entrante').order('created_at', { ascending: false }).limit(5);
+    const aliado = await detectarCodigo(sb, negocio.id, [texto, ...(previos ?? []).map((x) => x.texto ?? '')].join(' '));
     if (aliado) { await registrarReferido(sb, negocio.id, aliado.id, contacto.id, contacto.nombre ?? m.perfil ?? null); contacto.aliado_id = aliado.id; }
   }
 
@@ -239,6 +241,8 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   const o = resultado.salida;
   if (!o) return;
   let respuesta = o.respuesta.trim();
+  // Con Lotes la venta la cierra una persona (separación y promesa): la IA solo deja al cliente listo
+  if (modulos.has('lotes') && o.etapa === 'ganado') { o.etapa = 'negociando'; o.atender_persona = true; o.motivo ||= 'Quiere separar o comprar un lote'; }
 
   const cambios: Record<string, unknown> = {};
   if (o.temperatura) cambios.temperatura = o.temperatura;
@@ -321,7 +325,9 @@ export async function registrarVenta(sb: SB, negocioId: string, contactoId: stri
   // Si lo trajo un aliado, queda su comisión
   await sb.from('referidos_aliado').update({ valor_venta: valor, estado: 'compro' }).eq('negocio_id', negocioId).eq('contacto_id', contactoId).eq('estado', 'referido');
   const { data: refs } = await sb.from('referidos_aliado').select('id, aliado_id, valor_venta').eq('negocio_id', negocioId).eq('contacto_id', contactoId).eq('estado', 'compro');
-  for (const r of refs ?? []) {
+  // Con el módulo de Lotes las comisiones se liquidan allá, no en Aliados
+  const { data: lotes } = refs?.length ? await sb.from('negocio_modulos').select('modulo').eq('negocio_id', negocioId).eq('modulo', 'lotes').eq('activo', true).maybeSingle() : { data: null };
+  for (const r of lotes ? [] : refs ?? []) {
     const { data: a } = await sb.from('aliados').select('comision_pct').eq('id', r.aliado_id).maybeSingle();
     if (a) await sb.from('referidos_aliado').update({ comision: Math.round(Number(r.valor_venta) * Number(a.comision_pct) / 100) }).eq('id', r.id);
   }

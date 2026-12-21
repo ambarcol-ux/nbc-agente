@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { admin } from '@/lib/supabase';
 import { historial } from '@/lib/contratos';
 import { modulosNegocio } from '@/lib/api';
+import { sincronizarVenta } from '@/lib/lotes-servidor';
 import { DocumentoContrato } from '@/components/DocumentoContrato';
 import Firma from '@/components/Firma';
 import Imprimir from '@/components/Imprimir';
@@ -19,6 +20,9 @@ async function firmar(token: string, f: FormData) {
   await sb.from('contratos').update({ estado: 'firmado', firma_png: firma, firmado_at: new Date().toISOString(), firmado_ip: ip, firmado_agente: h.get('user-agent')?.slice(0, 300) ?? null }).eq('id', c.id);
   await historial(sb, c.negocio_id, c.id, 'Firmado por el cliente', ip ? `IP ${ip}` : undefined);
   await sb.from('alertas').insert({ negocio_id: c.negocio_id, tipo: 'contrato', detalle: 'Un cliente firmó su contrato.' });
+  // Si es la promesa de un lote, la firma confirma la venta
+  const { data: vl } = await sb.from('ventas_lote').select('id').eq('contrato_id', c.id).maybeSingle();
+  if (vl) await sincronizarVenta(sb, c.negocio_id, vl.id);
   revalidatePath(`/firmar/${token}`);
 }
 

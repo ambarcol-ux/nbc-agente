@@ -42,7 +42,7 @@ async function referidoManual(negocioId: string, f: FormData) {
 // Portal de aliados, códigos de descuento, clientes referidos y comisiones
 export default async function Aliados({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb, activo } = await guardia(id, 'aliados');
+  const { sb, activo, modulos } = await guardia(id, 'aliados');
   if (!activo) return <SinModulo negocioId={id} modulo="aliados" />;
   const [{ data: aliados }, { data: refs }] = await Promise.all([
     sb.from('aliados').select('*').eq('negocio_id', id).order('nombre'),
@@ -53,6 +53,7 @@ export default async function Aliados({ params }: { params: Promise<{ id: string
     <div className="space-y-6">
       <h1 className="text-3xl">Aliados y referidos</h1>
       <p className="max-w-3xl text-sm text-suave">Cada aliado tiene un código. Cuando un cliente lo escribe en el chat, la IA le aplica el descuento y el cliente queda como referido del aliado. Al cerrar la venta se calcula la comisión.</p>
+      {modulos.has('lotes') && <p className="tarjeta p-3 text-sm">Las comisiones por venta de lotes se llevan en <Link href={`/panel/${id}/lotes?v=comisiones`} className="underline">Lotes y comisiones</Link>. Aquí creas a los vendedores y su porcentaje.</p>}
       <section className="tarjeta overflow-x-auto p-5">
         <table className="w-full min-w-[760px] text-sm"><thead className="text-left text-suave"><tr><th className="py-2">Aliado</th><th>Código</th><th>Descuento</th><th>Referidos</th><th>Compraron</th><th>Ventas</th><th>Comisión por pagar</th><th /></tr></thead>
           <tbody>{(aliados ?? []).map((a) => { const r = de(a.id), compro = r.filter((x) => x.estado !== 'referido'), pend = r.filter((x) => x.estado === 'compro').reduce((s, x) => s + Number(x.comision), 0); return (
