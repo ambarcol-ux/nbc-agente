@@ -34,6 +34,7 @@ const GRUPO: Record<InfoModulo['grupo'], string> = { Ventas: 'Ventas', Operació
 
 function menuDe(modulos: Set<Modulo>): ItemMenu[] {
   const items = [...ANTES];
+  if (modulos.has('lotes')) items.splice(1, 0, { ruta: 'asistente', nombre: 'Asistente', icono: 'neuro', grupo: 'Ventas' });
   const mods = [...DE_MODULOS, ...NUEVOS].filter((m) => modulos.has(m)).map((m) => ({ ruta: MODULOS[m].ruta, nombre: MODULOS[m].nombre.replace(/ \(.*\)$/, '').replace(' y disponibilidad', '').replace(' y horas extra', ''), icono: MODULOS[m].icono, grupo: GRUPO[MODULOS[m].grupo] }));
   // Agrupados para que cada título salga una sola vez
   for (const g of ['Ventas', 'Operación', 'Administración', 'Crecimiento']) items.push(...mods.filter((x) => x.grupo === g));
