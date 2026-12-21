@@ -33,7 +33,7 @@ secretos en el historial, dependencias, inyección CSV y abuso de formularios p�
 
 ## Pendiente (no se tocó)
 
-- **Aplicar la migración 0008 en Supabase** (y 0006, que sigue pendiente).
+- Migración 0008 aplicada en Supabase el 21/12/2026. Falta aplicar la 0006.
 - **PIN de marcación en texto plano.** Hay bloqueo de 5 intentos cada 15 minutos; guardarlo como hash cambia el panel de Personas y Asistencia.
 - En Supabase Auth: desactivar "Allow new users to sign up" si las otras apps del proyecto no lo necesitan, y dejar solo las URL de redirección propias.
 - La CSP permite `'unsafe-inline'` en scripts (Next.js lo necesita sin nonces). Pasar a nonces más adelante.
