@@ -21,6 +21,8 @@ export async function POST(req: Request) {
       waba_id: b.data.waba_id, phone_number_id: r.phoneNumberId, wa_token: r.token, wa_numero: r.numero, coexistencia: b.data.coexistencia,
     }).eq('id', b.data.negocio_id);
     if (error) throw new Error(`Meta conectó el número, pero no se pudo guardar: ${error.message}`);
+    // Si antes usaba su propia app de Meta, desde ahora los mensajes llegan por la de la plataforma
+    await sb.from('whatsapp_app_propia').delete().eq('negocio_id', b.data.negocio_id);
     await sb.from('alertas').insert({ negocio_id: b.data.negocio_id, tipo: 'cliente_nuevo', detalle: `WhatsApp conectado: ${r.numero} (${r.nombre})` });
     return json({ ok: true, numero: r.numero });
   } catch (e) {

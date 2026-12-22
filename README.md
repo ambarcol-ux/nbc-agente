@@ -11,6 +11,7 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 | Panel de NBC: clientes, consumo y costo por cliente, instrucciones de neuroventas con versiones, plantillas por sector, soporte con tiempos y marca blanca | `app/admin` |
 | Formulario de implementación de 10 pasos: ejemplos por sector, guarda solo el avance y avisa lo que falta | `lib/formulario.ts`, `components/Formulario.tsx` |
 | Conexión oficial con un botón (Embedded Signup de Meta), con opción de seguir usando la app de WhatsApp Business (coexistencia) | `components/ConectarWhatsapp.tsx`, `app/api/whatsapp/conectar` |
+| Conexión con la app de Meta de la propia empresa (solo administrador): su webhook y su clave secreta cifrada, aparte de la app de la plataforma. Migración 0011 | `components/AppPropia.tsx`, `app/api/whatsapp/propia`, `app/api/whatsapp/webhook/[negocio]` |
 | Plantillas de WhatsApp: crearlas con variables y ejemplos, enviarlas a revisión de Meta y ver su estado. La lista se lee de Meta, no se guarda | `app/panel/[id]/plantillas`, `lib/plantillas.ts`, `app/api/whatsapp/plantillas` |
 | Webhook de WhatsApp: CRM, autorización Ley 1581 (tratamiento obligatoria y comercial opcional), notas de voz, respuesta del agente, alertas y paso a una persona | `app/api/whatsapp/webhook`, `lib/procesar.ts` |
 | Agente: metodología de NBC + guion del sector + formulario + catálogo + preguntas aprobadas, en una sola llamada con salida estructurada | `lib/agente.ts` |
