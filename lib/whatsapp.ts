@@ -66,8 +66,7 @@ export async function descargarMedia(token: string, mediaId: string) {
 }
 
 /** Verifica la firma X-Hub-Signature-256 del webhook. */
-export function firmaValida(cuerpo: string, firma: string | null) {
-  const secreto = process.env.META_APP_SECRET;
+export function firmaValida(cuerpo: string, firma: string | null, secreto = process.env.META_APP_SECRET) {
   if (!secreto || !firma) return false;
   const esperada = 'sha256=' + crypto.createHmac('sha256', secreto).update(cuerpo).digest('hex');
   const a = Buffer.from(esperada), b = Buffer.from(firma);
@@ -114,6 +113,41 @@ export async function conectarPrueba(wabaId: string, phoneNumberId: string, toke
   const tel = data?.find((n) => n.id === phoneNumberId);
   if (!tel) throw new Error('Ese número no pertenece a esa cuenta de WhatsApp. Revisa los dos identificadores.');
   await graph(`${wabaId}/subscribed_apps`, token);
+  return tel.display_phone_number;
+}
+
+/** Palabra de verificación del webhook de una empresa con su propia app de Meta: fija y distinta para cada empresa. */
+export function verificacionDe(negocioId: string) {
+  const secreto = process.env.IA_CLAVES_SECRETO;
+  if (!secreto) throw new Error('Falta IA_CLAVES_SECRETO');
+  return crypto.createHmac('sha256', secreto).update(`webhook-whatsapp:${negocioId}`).digest('hex').slice(0, 32);
+}
+
+export type AppPropia = { appId: string; secreto: string; wabaId: string; phoneNumberId: string; token: string; pin?: string };
+
+/** Conecta un número con la app de Meta de la misma empresa. Revisa la clave y el token antes de tocar el número. */
+export async function conectarPropia(a: AppPropia) {
+  const q = new URLSearchParams({ input_token: a.token, access_token: `${a.appId}|${a.secreto}` });
+  const r = await fetch(`${GRAPH()}/debug_token?${q}`);
+  const d = (await r.json().catch(() => ({})))?.data as { app_id?: string; is_valid?: boolean; expires_at?: number; scopes?: string[] } | undefined;
+  if (!r.ok || !d) throw new Error('Meta no aceptó el identificador de la app o su clave secreta. Cópialos de nuevo.');
+  if (!d.is_valid) throw new Error('El token no es válido o ya venció. Genera otro.');
+  if (d.app_id !== a.appId) throw new Error('El token es de otra app de Meta. Genéralo eligiendo la app de esta empresa.');
+  const faltan = ['whatsapp_business_management', 'whatsapp_business_messaging'].filter((s) => !d.scopes?.includes(s));
+  if (faltan.length) throw new Error(`Al token le falta el permiso ${faltan.join(' y ')}. Genera otro con los dos.`);
+  if (d.expires_at) throw new Error('Ese token es temporal. Genera uno permanente con un usuario del sistema, sin vencimiento.');
+  const { data } = await graph(`${a.wabaId}/phone_numbers?fields=id,display_phone_number,status`, a.token, undefined, 'GET') as { data?: { id: string; display_phone_number: string; status?: string }[] };
+  const tel = data?.find((n) => n.id === a.phoneNumberId);
+  if (!tel) throw new Error('Ese número no pertenece a esa cuenta de WhatsApp. Revisa los dos identificadores.');
+  // Meta limita los registros por número: si ya está conectado no se repite
+  if (tel.status !== 'CONNECTED') {
+    try { await graph(`${a.phoneNumberId}/register`, a.token, { messaging_product: 'whatsapp', pin: a.pin || pinDe(a.phoneNumberId) }); }
+    catch (e) {
+      if (/"code":133005\b/.test((e as Error).message)) throw new Error('El número ya tiene un PIN de verificación en dos pasos. Escríbelo en el campo PIN.');
+      throw e;
+    }
+  }
+  await graph(`${a.wabaId}/subscribed_apps`, a.token);
   return tel.display_phone_number;
 }
 
