@@ -14,6 +14,8 @@ export interface Canal {
   botones(a: string, t: string, b: Boton[]): Promise<string | undefined>;
   audio?(a: string, datos: ArrayBuffer): Promise<string | undefined>;
   leido?(id: string): Promise<void>;
+  /** Baja un archivo que mandó el cliente (solo WhatsApp, que lo guarda por su id) */
+  descargar?(mediaId: string): Promise<{ datos: ArrayBuffer; mime: string }>;
   /** Plantilla aprobada (solo WhatsApp, fuera de la ventana de 24 h) */
   plantilla?(a: string, nombre: string, variables: string[]): Promise<string | undefined>;
 }
@@ -27,6 +29,7 @@ export function canalWhatsapp(phoneNumberId: string, token: string): Canal {
     botones: async (a, t, b) => b.length <= 3 ? wa.enviarBotones(c, a, t, b) : wa.enviarLista(c, a, t, 'Ver horarios', b),
     audio: (a, d) => wa.enviarAudio(c, a, d),
     leido: (id) => wa.marcarLeido(c, id),
+    descargar: (id) => wa.descargarMedia(token, id),
     plantilla: (a, n, v) => wa.enviarPlantilla(c, a, n, v),
   };
 }

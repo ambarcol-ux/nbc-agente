@@ -6,7 +6,8 @@ import { SECTORES } from '@/lib/formulario';
 
 // Costos estimados (ajustables por variables de entorno) para medir margen y cobrar extras
 // La IA no cuenta aquí: cada empresa la paga en su propia cuenta de Anthropic
-const COP_VOZ_MIN = Number(process.env.COSTO_COP_VOZ_MIN ?? 200);
+const COP_VOZ_MIN = Number(process.env.COSTO_COP_VOZ_MIN ?? 200); // responder con voz (ElevenLabs)
+const COP_ESCUCHA_MIN = Number(process.env.COSTO_COP_ESCUCHA_MIN ?? 3); // pasar notas de voz a texto (Groq, US$0,04 la hora)
 
 export default async function Clientes() {
   const sb = await usuario();
@@ -33,8 +34,9 @@ export default async function Clientes() {
             {negocios?.map((n) => {
               const p = PLANES[n.plan as Plan];
               const conv = uso(n.id, 'conversacion');
-              const vozMin = (uso(n.id, 'voz_stt_seg') / 60) + (uso(n.id, 'voz_tts_car') / 900);
-              const costo = vozMin * COP_VOZ_MIN;
+              const escuchaMin = uso(n.id, 'voz_stt_seg') / 60, hablaMin = uso(n.id, 'voz_tts_car') / 900;
+              const vozMin = escuchaMin + hablaMin;
+              const costo = escuchaMin * COP_ESCUCHA_MIN + hablaMin * COP_VOZ_MIN;
               const extra = Math.max(0, conv - p.conversaciones) * p.extraConversacion;
               return (
                 <tr key={n.id} className="border-t border-borde align-top">

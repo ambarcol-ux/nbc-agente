@@ -17,7 +17,7 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 | Base de conocimiento: PDF, foto, CSV, enlace o texto. Lo convierte en preguntas para revisar | `app/api/conocimiento` |
 | 20 preguntas de prueba antes de activar | `app/api/pruebas` |
 | Lo que el agente no supo: el dueño lo contesta una vez y quedan resueltas las parecidas | `app/api/sin-respuesta` |
-| Notas de voz con ElevenLabs (voz a texto y texto a voz), con los minutos de cada plan | `lib/voz.ts` |
+| Notas de voz: se pasan a texto con Groq (Whisper), solo cuando el cliente ya autorizó sus datos. Responder con voz es opcional, con ElevenLabs y los minutos de cada plan | `lib/voz.ts`, `lib/procesar.ts` |
 | Indicadores por plan (4 y 8; los de pauta con ese módulo) | `lib/indicadores.ts` |
 | Reporte cada 15 días por WhatsApp, monitoreo de agentes caídos y seguimiento a 24 h, 3 días y 7 días | `app/api/cron/*`, `vercel.json` |
 | Medición de consumo: conversaciones, tokens, costo en USD y voz | tabla `consumo`, `lib/consumo-ia.ts` |
