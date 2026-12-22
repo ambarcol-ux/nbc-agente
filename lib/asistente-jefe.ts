@@ -8,8 +8,6 @@ import { costoUsd } from './consumo-ia';
 import { hoyBogota } from './lotes';
 import { cargarLotes, cargarVentas, todas } from './lotes-servidor';
 
-let _c: Anthropic | null = null;
-const claude = () => (_c ??= new Anthropic());
 export const MODELO_JEFE = process.env.ASISTENTE_MODELO || MODELO_CHAT;
 
 export type TurnoJefe = { rol: 'jefe' | 'asistente'; texto: string };
@@ -43,7 +41,7 @@ Español de Colombia, directo y respetuoso.`;
 const HERRAMIENTAS: Anthropic.Tool[] = CONSULTAS.map((c) => ({ name: c.name, description: c.description, input_schema: { type: 'object', properties: c.propiedades, required: Object.keys(c.propiedades), additionalProperties: false }, strict: true }));
 const PASOS = 6;
 
-export async function preguntarJefe(negocio: string, cargar: () => Promise<DatosJefe>, historial: TurnoJefe[], cliente: Pick<Anthropic, 'messages'> = claude()) {
+export async function preguntarJefe(negocio: string, cargar: () => Promise<DatosJefe>, historial: TurnoJefe[], cliente: Pick<Anthropic, 'messages'>) {
   let datos: Promise<DatosJefe> | null = null; // se cargan una vez, y solo si la IA los pide
   let costo = 0;
   const messages: Anthropic.MessageParam[] = historial.map((t) => ({ role: t.rol === 'jefe' ? 'user' : 'assistant', content: t.texto }));

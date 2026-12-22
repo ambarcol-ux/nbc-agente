@@ -35,7 +35,7 @@ export const MODULOS: Record<Modulo, InfoModulo> = {
   facturacion: { nombre: 'Facturación electrónica (Siigo)', incluye: 'Factura, recibos, anticipos, nota crédito y documento soporte. El negocio paga su licencia de Siigo', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'facturacion', icono: 'factura' },
   personas: { nombre: 'Personas', incluye: 'Nómina, contratos laborales, vacaciones, incapacidades y asistencia básica con PIN', mensual: 75000, implementacion: 290000, grupo: 'Administración', ruta: 'personas', icono: 'equipo' },
   gerencial: { nombre: 'Tablero gerencial', incluye: 'Tablero en tiempo real, embudo por sede, metas y semáforo por sede', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'gerencial', icono: 'tablero' },
-  marketing: { nombre: 'Marketing con IA', incluye: 'Contenido para redes, correos y promociones, e informe de anuncios. El consumo de IA se cobra aparte, al costo más 30 %', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'marketing', icono: 'neuro' },
+  marketing: { nombre: 'Marketing con IA', incluye: 'Contenido para redes, correos y promociones, e informe de anuncios. El consumo de IA va a la cuenta de Anthropic de tu empresa', mensual: 75000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'marketing', icono: 'neuro' },
   proveedores: { nombre: 'Proveedores y compras', incluye: 'Gestión de proveedores, portal del proveedor, pagos y compras de inventario', mensual: 50000, implementacion: 190000, grupo: 'Administración', ruta: 'proveedores', icono: 'camion' },
   aliados: { nombre: 'Aliados y referidos', incluye: 'Portal de aliados, códigos de descuento, clientes referidos y comisiones', mensual: 50000, implementacion: 190000, grupo: 'Crecimiento', ruta: 'aliados', icono: 'aliados' },
   produccion: { nombre: 'Producción a la medida', incluye: 'Órdenes de trabajo por etapas para arreglos, confección u otro proceso propio del negocio', mensual: null, implementacion: null, grupo: 'Operación', ruta: 'produccion', icono: 'produccion' },
@@ -48,8 +48,6 @@ export const esModulo = (m: string): m is Modulo => m in MODULOS;
 
 /** Sede adicional (la primera viene con el plan). */
 export const SEDE_ADICIONAL = 50000;
-/** Margen sobre el costo de la IA de marketing. */
-export const MARGEN_IA_MARKETING = 0.3;
 
 export const incluidoEnPlan = (plan: Plan, m: Modulo) => (PLANES[plan]?.modulos ?? []).includes(m);
 

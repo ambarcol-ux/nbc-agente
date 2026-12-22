@@ -60,7 +60,7 @@ Cómo funciona por dentro:
 | Facturación electrónica | Factura, recibo, anticipo, nota crédito y documento soporte por Siigo, con las credenciales de cada negocio | `app/panel/[id]/facturacion`, `lib/siigo.ts` |
 | Personas | Equipo, asistencia con PIN, novedades, nómina de referencia y contrato laboral imprimible | `app/panel/[id]/personas`, `lib/nomina.ts` |
 | Tablero gerencial | Metas por sede, semáforo y embudo, se actualiza solo | `app/panel/[id]/gerencial`, `lib/gerencial.ts` |
-| Marketing con IA | Posts, historias, reels, correos y promociones con los datos del negocio. La IA se cobra al costo + 30 % | `app/panel/[id]/marketing`, `lib/marketing.ts` |
+| Marketing con IA | Posts, historias, reels, correos y promociones con los datos del negocio. La IA la paga cada empresa en su cuenta de Anthropic | `app/panel/[id]/marketing`, `lib/marketing.ts` |
 | Proveedores y compras | Órdenes de compra, recepción al inventario, pagos a caja, cuentas por pagar y portal del proveedor | `app/panel/[id]/proveedores`, `app/proveedor/[token]` |
 | Aliados y referidos | Códigos que la IA reconoce en el chat, descuento, comisión y portal del aliado | `app/panel/[id]/aliados`, `lib/aliados.ts`, `app/aliado/[token]` |
 | Producción a la medida | Órdenes de trabajo con etapas propias de cada negocio. Precio cotizado | `app/panel/[id]/produccion` |
@@ -116,3 +116,18 @@ La auditoría, lo corregido y lo pendiente están en [SEGURIDAD.md](SEGURIDAD.md
 7. Pruebas: `npm test`. Tipos: `npm run typecheck`.
 
 Sin Supabase configurado la app arranca en modo demo, con La Fogata en Crece y casi todos los módulos activos para ver el sistema completo.
+
+## Inteligencia artificial (control como en el ERP)
+
+Panel del negocio → **Inteligencia artificial**:
+
+- **Respuesta de la IA**: automática, solo sugerencias (la IA prepara y el equipo envía) o apagada.
+- **Por chat**: "IA activa · Pausar" / "IA pausada · Reanudar". Si una persona escribe, la IA se pausa en ese chat; puede volver sola después de N horas sin que el equipo escriba.
+- **Sugerencias**: en cada chat pausado la IA deja la respuesta propuesta; botones "Usar sugerencia" y "Sugerir con IA".
+- **Modelo**: rápido (Haiku) o avanzado (Sonnet).
+- **Reglas propias** del negocio, que se suman a la metodología de NBC.
+- **Clave de Anthropic de cada empresa**: es obligatoria para que la IA conteste y no hay clave compartida. Se prueba antes de guardar, queda cifrada con `IA_CLAVES_SECRETO` y solo se muestran los últimos 4 caracteres. Sin clave la IA no contesta (el CRM sí funciona). Si falta la clave, Anthropic la rechaza o la cuenta se queda sin saldo, avisa al dueño (máximo cada 6 horas).
+- **Enseñarle a la IA**: chat donde el dueño le cuenta datos nuevos; lo nuevo queda en el conocimiento.
+- **Aprende sola cada día** (`/api/cron/aprender`, 8:00 UTC): lee los chats que atendió el equipo y propone preguntas frecuentes para aprobar.
+
+**Columnas secretas de `negocios`**: los usuarios del panel no pueden leer tokens ni claves (se concede columna por columna). Toda migración que agregue columnas a `negocios` debe terminar con `select public.nbc_permisos_negocios();`.

@@ -3,9 +3,6 @@ import Anthropic from '@anthropic-ai/sdk';
 import { MODELO_CHAT } from './agente';
 import { PLANES, type Plan } from './planes';
 
-let _c: Anthropic | null = null;
-const claude = () => (_c ??= new Anthropic());
-
 export type Video = { titulo: string; url: string; tema?: string };
 
 const GUIA = `Eres el soporte de primer nivel de la plataforma del agente de ventas por WhatsApp de Neuro Business Center. Hablas con el dueño de un negocio o su equipo. Responde en español de Colombia, corto (máximo 5 frases), amable y con pasos concretos del panel.
@@ -44,13 +41,13 @@ const ESQUEMA = {
 
 export type Turno = { rol: 'usuario' | 'soporte'; texto: string };
 
-export async function asistenteSoporte(d: { plan: Plan; negocio: string; estado: string; pausado: boolean; videos: Video[]; historial: Turno[] }) {
+export async function asistenteSoporte(claude: Anthropic, d: { plan: Plan; negocio: string; estado: string; pausado: boolean; videos: Video[]; historial: Turno[] }) {
   const p = PLANES[d.plan];
   const ctx = `Negocio: ${d.negocio}. Plan ${p.nombre}: soporte en ${p.respuestaSoporte}, ${p.cambiosMes} cambio(s) de información al mes, ${p.conversaciones} conversaciones y ${p.minutosVoz} min de voz.
 Estado: ${d.estado}${d.pausado ? ' · PAUSADO POR CARTERA (factura vencida hace más de 15 días)' : ''}.
 ${d.videos.length ? `Videos de ayuda (recomiéndalos con su enlace cuando sirvan):\n${d.videos.map((v) => `- ${v.titulo}: ${v.url}`).join('\n')}` : ''}`;
   const chat = d.historial.slice(-12).map((t) => `${t.rol === 'usuario' ? 'Usuario' : 'Soporte'}: ${t.texto}`).join('\n');
-  const r = await claude().messages.create({
+  const r = await claude.messages.create({
     model: MODELO_CHAT, max_tokens: 2000,
     system: [{ type: 'text', text: GUIA, cache_control: { type: 'ephemeral', ttl: '1h' } }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA as unknown as Record<string, unknown> } },

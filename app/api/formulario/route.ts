@@ -1,3 +1,4 @@
+import { admin } from '@/lib/supabase';
 import { json, permiso } from '@/lib/api';
 import { faltantes, pares, type Datos } from '@/lib/formulario';
 
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
   const falta = faltantes(datos, p.negocio.plan);
   if (falta.length) return json({ error: 'Falta información clave', faltantes: falta }, 422);
 
-  await p.sb.from('negocios').update({
+  await admin().from('negocios').update({
     nombre: datos.nombre || p.negocio.nombre,
     agente_nombre: datos.agente_nombre || 'Asistente',
     humano_nombre: datos.humano_nombre || null, humano_whatsapp: (datos.humano_whatsapp || '').replace(/\D/g, '') || null, horario_humano: datos.horario_humano || null,

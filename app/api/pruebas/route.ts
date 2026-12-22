@@ -1,3 +1,4 @@
+import { admin } from '@/lib/supabase';
 import { json, permiso } from '@/lib/api';
 import { contextoAgente, preguntasDePrueba, responder } from '@/lib/agente';
 
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   }
   await p.sb.from('pruebas').delete().eq('negocio_id', negocio_id).is('aprobada', null);
   await p.sb.from('pruebas').insert(filas);
-  if (p.negocio.estado === 'configuracion') await p.sb.from('negocios').update({ estado: 'pruebas' }).eq('id', negocio_id);
+  if (p.negocio.estado === 'configuracion') await admin().from('negocios').update({ estado: 'pruebas' }).eq('id', negocio_id);
   return json({ ok: true, total: filas.length });
 }
 

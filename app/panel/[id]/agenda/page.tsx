@@ -56,7 +56,7 @@ async function guardarRecordatorio(negocioId: string, f: FormData) {
   'use server';
   const p = await conModulo(negocioId, 'agenda');
   if (!p) return;
-  await p.sb.from('negocios').update({ plantilla_recordatorio: String(f.get('plantilla') || '') || null }).eq('id', negocioId);
+  await admin().from('negocios').update({ plantilla_recordatorio: String(f.get('plantilla') || '') || null }).eq('id', negocioId);
   revalidatePath(ruta(negocioId));
 }
 

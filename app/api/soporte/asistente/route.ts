@@ -3,6 +3,7 @@ import { json, permiso } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { asistenteSoporte, type Video } from '@/lib/soporte';
 import { costoUsd } from '@/lib/consumo-ia';
+import { claudeDe } from '@/lib/claude';
 import { MODELO_CHAT } from '@/lib/agente';
 import type { Plan } from '@/lib/planes';
 
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   const { data: n } = await sb.from('negocios').select('nombre, plan, estado, pausado_por_cartera, agencia:agencias(videos)').eq('id', p.negocio.id).single();
   const videos = ((n?.agencia as unknown as { videos: Video[] } | null)?.videos ?? []);
   try {
-    const r = await asistenteSoporte({ plan: n!.plan as Plan, negocio: n!.nombre, estado: n!.estado, pausado: n!.pausado_por_cartera, videos, historial: b.data.historial });
+    const r = await asistenteSoporte(await claudeDe(sb, p.negocio.id), { plan: n!.plan as Plan, negocio: n!.nombre, estado: n!.estado, pausado: n!.pausado_por_cartera, videos, historial: b.data.historial });
     await sb.from('consumo').insert({ negocio_id: p.negocio.id, tipo: 'ia_usd', cantidad: costoUsd(MODELO_CHAT, r.uso) });
     let ticket: string | null = null;
     if (r.crear_ticket) {

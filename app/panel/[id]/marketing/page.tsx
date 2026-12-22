@@ -1,11 +1,12 @@
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { conModulo } from '@/lib/api';
 import { guardia } from '@/lib/guardia';
 import { admin } from '@/lib/supabase';
 import { generarPieza, TIPOS_PIEZA } from '@/lib/marketing';
 import { gastoPorAnuncio } from '@/lib/pauta';
 import { DEMO } from '@/lib/demo';
-import { MARGEN_IA_MARKETING } from '@/lib/modulos';
+import { claudeDe, problemaDeClave } from '@/lib/claude';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
 
@@ -30,7 +31,8 @@ async function crear(negocioId: string, f: FormData) {
     anuncios = [...ids].map((aid) => { const g = gasto.find((x) => x.anuncio_id === aid); const cs = (c ?? []).filter((x) => x.anuncio_id === aid);
       return `- ${g?.anuncio ?? cs[0]?.anuncio_titulo ?? aid}: gasto ${g ? pesos(g.gasto) : 'sin dato'}, ${cs.length} chats, ${cs.filter((x) => x.etapa === 'ganado').length} ventas`; }).join('\n') || 'Sin anuncios en los últimos 30 días.';
   }
-  await generarPieza(p.sb, negocioId, tipo, tema, anuncios);
+  try { await generarPieza(await claudeDe(admin(), negocioId), p.sb, negocioId, tipo, tema, anuncios); }
+  catch (e) { if (problemaDeClave(e)) redirect(`/panel/${negocioId}/ia`); throw e; }
   revalidatePath(`/panel/${negocioId}/marketing`);
 }
 
@@ -42,13 +44,13 @@ export default async function Marketing({ params }: { params: Promise<{ id: stri
   const inicio = new Date(); inicio.setDate(1); inicio.setHours(0, 0, 0, 0);
   const { data: piezas } = await sb.from('piezas_marketing').select('*').eq('negocio_id', id).order('created_at', { ascending: false }).limit(40);
   const delMes = (piezas ?? []).filter((x) => new Date(x.created_at) >= inicio);
-  const costoMes = Math.round(delMes.reduce((s, x) => s + Number(x.costo_usd), 0) * TRM * (1 + MARGEN_IA_MARKETING));
+  const costoMes = Math.round(delMes.reduce((s, x) => s + Number(x.costo_usd), 0) * TRM);
   return (
     <div className="space-y-6">
       <h1 className="text-3xl">Marketing con IA</h1>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="tarjeta p-5"><p className="etiqueta">Piezas este mes</p><p className="font-serif text-3xl">{delMes.length}</p></div>
-        <div className="tarjeta p-5"><p className="etiqueta">Consumo de IA del mes (se cobra al costo + 30 %)</p><p className="font-serif text-3xl">{pesos(costoMes)}</p><p className="text-xs text-suave">Cada pieza cuesta normalmente entre $50 y $300.</p></div>
+        <div className="tarjeta p-5"><p className="etiqueta">Consumo de IA del mes (lo paga tu cuenta de Anthropic)</p><p className="font-serif text-3xl">{pesos(costoMes)}</p><p className="text-xs text-suave">Cada pieza cuesta normalmente entre $50 y $300.</p></div>
       </div>
       <form action={crear.bind(null, id)} className="tarjeta grid content-start gap-3 p-5 sm:grid-cols-4">
         <label><span className="etiqueta">Qué necesitas</span><select name="tipo" className="campo">{Object.entries(TIPOS_PIEZA).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>

@@ -1,7 +1,7 @@
 // Cobro de NBC a sus negocios: implementación, mensualidad y conversaciones extra; pausa por cartera.
 import { admin } from './supabase';
 import { PLANES, IVA, conIva, pesos, type Plan } from './planes';
-import { MODULOS, MARGEN_IA_MARKETING, implementacionModulo, mensualidad, esModulo } from './modulos';
+import { MODULOS, implementacionModulo, mensualidad, esModulo } from './modulos';
 import { crearEnlace, referencia, type Pasarela } from './pagos';
 import { enviarPlantilla, enviarTexto } from './whatsapp';
 
@@ -65,11 +65,6 @@ export async function cicloFacturacion(sb: SB) {
     // Mensualidad: desde que el agente está activo. Una sola factura: plan + módulos + sedes adicionales
     const men = mensualidad(plan, mods ?? [], sedes ?? 1);
     if (n.estado === 'activo' && await facturar(sb, n, 'mensualidad', periodo, men.total, `mensualidad (${men.lineas.map((l) => l.concepto).join(', ')})`, '', men.lineas)) r.creadas++;
-    // Marketing con IA: el consumo de IA del mes anterior, al costo más 30 %
-    const { data: piezas } = await sb.from('piezas_marketing').select('costo_usd').eq('negocio_id', n.id).gte('created_at', anterior.toISOString()).lt('created_at', new Date(periodo).toISOString());
-    const usd = (piezas ?? []).reduce((s2, x) => s2 + Number(x.costo_usd), 0);
-    const cop = Math.round(usd * Number(process.env.COSTO_TRM ?? 4000) * (1 + MARGEN_IA_MARKETING));
-    if (cop > 0 && await facturar(sb, n, 'extras', fecha(anterior), cop, `consumo de IA de marketing de ${fecha(anterior).slice(0, 7)}`, 'marketing')) r.creadas++;
     // Conversaciones extra del mes anterior
     const { data: cons } = await sb.from('consumo').select('cantidad').eq('negocio_id', n.id).eq('tipo', 'conversacion')
       .gte('created_at', anterior.toISOString()).lt('created_at', new Date(periodo).toISOString());

@@ -1,11 +1,10 @@
 // Marketing con IA: contenido para redes, correos, promociones e informe de anuncios con el tono del negocio.
-// El consumo de IA de cada pieza se guarda en dólares y se cobra al costo más 30 % (lib/facturacion.ts).
+// El consumo de IA de cada pieza se guarda en dólares como referencia: lo paga la empresa en su propia cuenta de Anthropic.
 import Anthropic from '@anthropic-ai/sdk';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { costoUsd } from './consumo-ia';
 import { textoFormulario } from './formulario';
 
-let cliente: Anthropic | null = null;
 export const MODELO_MARKETING = process.env.MARKETING_MODELO || 'claude-sonnet-5-5';
 
 export const TIPOS_PIEZA: Record<string, { nombre: string; pide: string }> = {
@@ -18,14 +17,14 @@ export const TIPOS_PIEZA: Record<string, { nombre: string; pide: string }> = {
 };
 
 /** Genera una pieza con la información del negocio y la guarda con su costo. */
-export async function generarPieza(sb: SupabaseClient, negocioId: string, tipo: string, tema: string, datosAnuncios?: string) {
+export async function generarPieza(cliente: Anthropic, sb: SupabaseClient, negocioId: string, tipo: string, tema: string, datosAnuncios?: string) {
   const t = TIPOS_PIEZA[tipo];
   if (!t) throw new Error('Tipo no válido');
   const [{ data: n }, { data: form }] = await Promise.all([
     sb.from('negocios').select('nombre, sector').eq('id', negocioId).single(),
     sb.from('formularios').select('datos').eq('negocio_id', negocioId).maybeSingle(),
   ]);
-  const r = await (cliente ??= new Anthropic()).messages.create({
+  const r = await cliente.messages.create({
     model: MODELO_MARKETING, max_tokens: 3000, output_config: { effort: 'low' },
     system: `Eres el creativo de marketing de ${n?.nombre}, un negocio de ${n?.sector} en Colombia. Escribes en español de Colombia, cálido y directo, con el tono de la marca. Usa solo datos reales del negocio (precios, horarios, productos); si falta uno, deja [dato por confirmar]. Nada de promesas que el negocio no pueda cumplir.\n\n${textoFormulario(form?.datos ?? {})}`,
     messages: [{ role: 'user', content: `Escribe ${t.pide}. Tema u objetivo: ${tema || 'el producto más vendido'}.${datosAnuncios ? `\n\nDatos de los anuncios:\n${datosAnuncios}` : ''}` }],

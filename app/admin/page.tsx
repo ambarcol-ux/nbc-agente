@@ -5,9 +5,7 @@ import { pausar, guardarNegocio } from './acciones';
 import { SECTORES } from '@/lib/formulario';
 
 // Costos estimados (ajustables por variables de entorno) para medir margen y cobrar extras
-const TRM = Number(process.env.COSTO_TRM ?? 4000);
-const USD_TOKEN_ENTRADA = Number(process.env.COSTO_USD_MTOK_ENTRADA ?? 0.10) / 1e6;
-const USD_TOKEN_SALIDA = Number(process.env.COSTO_USD_MTOK_SALIDA ?? 0.50) / 1e6;
+// La IA no cuenta aquí: cada empresa la paga en su propia cuenta de Anthropic
 const COP_VOZ_MIN = Number(process.env.COSTO_COP_VOZ_MIN ?? 200);
 
 export default async function Clientes() {
@@ -36,7 +34,7 @@ export default async function Clientes() {
               const p = PLANES[n.plan as Plan];
               const conv = uso(n.id, 'conversacion');
               const vozMin = (uso(n.id, 'voz_stt_seg') / 60) + (uso(n.id, 'voz_tts_car') / 900);
-              const costo = (uso(n.id, 'ia_usd') || (uso(n.id, 'tokens_entrada') * USD_TOKEN_ENTRADA + uso(n.id, 'tokens_salida') * USD_TOKEN_SALIDA)) * TRM + vozMin * COP_VOZ_MIN;
+              const costo = vozMin * COP_VOZ_MIN;
               const extra = Math.max(0, conv - p.conversaciones) * p.extraConversacion;
               return (
                 <tr key={n.id} className="border-t border-borde align-top">
