@@ -48,7 +48,7 @@ export async function procesarCambio(valor: { metadata?: { phone_number_id: stri
   if (!valor.messages?.length || !valor.metadata) return;
   const sb = admin();
   const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('phone_number_id', valor.metadata.phone_number_id).maybeSingle<Negocio>();
-  if (!negocio?.wa_token) return;
+  if (!negocio?.wa_token) { console.warn('[webhook] mensaje de un número sin empresa conectada', valor.metadata.phone_number_id); return; }
   const canal = canalWhatsapp(negocio.phone_number_id!, negocio.wa_token);
   const token = negocio.wa_token;
   await sb.from('negocios').update({ ultimo_mensaje_at: new Date().toISOString() }).eq('id', negocio.id);
