@@ -1,5 +1,7 @@
 import { json, permiso } from '@/lib/api';
 import { leerCatalogo } from '@/lib/agente';
+import { claudeDe, problemaDeClave } from '@/lib/claude';
+import { admin } from '@/lib/supabase';
 import { bajarTextoPublico } from '@/lib/red';
 
 export const maxDuration = 300;
@@ -10,13 +12,16 @@ export async function POST(req: Request) {
   const negocioId = String(f.get('negocio_id') ?? '');
   const p = await permiso(negocioId);
   if (!p) return json({ error: 'Sin permiso' }, 403);
+  // Sin la clave de la empresa no se puede leer: se avisa antes de subir nada
+  let claude: Awaited<ReturnType<typeof claudeDe>>;
+  try { claude = await claudeDe(admin(), p.negocio.id); } catch (e) { return json({ error: problemaDeClave(e) ?? 'La IA no está disponible.' }, 409); }
   const archivo = f.get('archivo') as File | null;
   const url = String(f.get('url') ?? '').trim();
   const textoLibre = String(f.get('texto') ?? '').trim();
   const titulo = (String(f.get('titulo') ?? '') || archivo?.name || url || 'Información').slice(0, 200);
 
   let tipo: 'pdf' | 'foto' | 'enlace' | 'texto' | 'excel' = 'texto';
-  let entrada: Parameters<typeof leerCatalogo>[0] = { texto: textoLibre };
+  let entrada: Parameters<typeof leerCatalogo>[1] = { texto: textoLibre };
   let ruta: string | null = null;
   if (archivo && archivo.size) {
     if (archivo.size > 20 * 1024 * 1024) return json({ error: 'El archivo pesa más de 20 MB' }, 400);
@@ -36,7 +41,9 @@ export async function POST(req: Request) {
     entrada = { texto: html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120000) };
   } else if (!textoLibre) return json({ error: 'Sube un archivo, pega un enlace o escribe el texto' }, 400);
 
-  const leido = await leerCatalogo(entrada);
+  let leido: Awaited<ReturnType<typeof leerCatalogo>>;
+  try { leido = await leerCatalogo(claude, entrada); }
+  catch (e) { console.error('[conocimiento]', e); return json({ error: problemaDeClave(e) ?? 'La IA no pudo leer el material. Intenta de nuevo.' }, 502); }
   const { data: item } = await p.sb.from('conocimiento').insert({ negocio_id: negocioId, tipo, titulo, archivo_path: ruta, url: url || null, contenido: leido.texto, procesado: true }).select('id').single();
   if (leido.preguntas.length) {
     await p.sb.from('preguntas').insert(leido.preguntas.map((q) => ({ negocio_id: negocioId, pregunta: q.pregunta, respuesta: q.respuesta, origen: 'catalogo', aprobada: false })));

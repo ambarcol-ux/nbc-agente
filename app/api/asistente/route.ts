@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { conModulo, json } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { DEMO } from '@/lib/demo';
-import { SIN_SALDO } from '@/lib/consumo-ia';
+import { claudeDe, problemaDeClave } from '@/lib/claude';
 import { respuestaDemo } from '@/lib/asistente-consultas';
 import { datosJefe, preguntarJefe } from '@/lib/asistente-jefe';
 
@@ -20,13 +20,14 @@ export async function POST(req: Request) {
   const { historial } = b.data;
   try {
     if (DEMO) return json({ respuesta: respuestaDemo(await datosJefe(p.sb, p.negocio.id), historial[historial.length - 1].texto) });
-    const r = await preguntarJefe(p.negocio.nombre, () => datosJefe(p.sb, p.negocio.id), historial);
+    const r = await preguntarJefe(p.negocio.nombre, () => datosJefe(p.sb, p.negocio.id), historial, await claudeDe(admin(), p.negocio.id));
     await admin().from('consumo').insert({ negocio_id: p.negocio.id, tipo: 'ia_usd', cantidad: r.costo });
     return json({ respuesta: r.respuesta });
   } catch (e) {
     console.error('[asistente]', e);
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'Hay muchas consultas a la vez. Intenta en un minuto.' }, 503);
-    if (e instanceof Anthropic.AuthenticationError || (e instanceof Anthropic.APIError && SIN_SALDO.test(e.message))) return json({ error: 'La cuenta de IA no está conectada o no tiene saldo. Avísale a soporte.' }, 503);
+    const clave = problemaDeClave(e);
+    if (clave) return json({ error: clave }, 503);
     return json({ error: 'No pude consultar en este momento. Intenta de nuevo.' }, 503);
   }
 }

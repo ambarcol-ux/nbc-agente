@@ -6,7 +6,8 @@ import { canalMeta, canalWhatsapp, type Canal, type TipoCanal } from './canales'
 import { vozATexto, textoAVoz } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
-import { costoUsd, SIN_SALDO } from './consumo-ia';
+import { costoUsd } from './consumo-ia';
+import { problemaDeClave } from './claude';
 import { libres, reservar, textoCorto, textoHora, type Agenda } from './agenda';
 import { modulosDe } from './modulos';
 import { registrarReferido, detectarCodigo } from './aliados';
@@ -22,11 +23,12 @@ export type Entrante = {
   audio?: () => Promise<{ datos: ArrayBuffer; mime: string }>;
 };
 
-const CAMPOS = 'id, nombre, plan, agencia_id, agente_activo, wa_token, phone_number_id, page_token, fb_page_id, ig_id, humano_whatsapp, humano_nombre, aviso_privacidad, razon_social, responsable_datos, pausado_por_cartera, google_refresh_token, google_calendario, agenda, pasarela, pasarela_llave';
+const CAMPOS = 'id, nombre, plan, agencia_id, agente_activo, wa_token, phone_number_id, page_token, fb_page_id, ig_id, humano_whatsapp, humano_nombre, aviso_privacidad, razon_social, responsable_datos, pausado_por_cartera, google_refresh_token, google_calendario, agenda, pasarela, pasarela_llave, ia_modo, ia_reactivar_horas, ia_sin_saldo_at';
 type Negocio = {
   id: string; nombre: string; plan: string; agente_activo: boolean; wa_token: string | null; phone_number_id: string | null; page_token: string | null;
   humano_whatsapp: string | null; humano_nombre: string | null; aviso_privacidad: string | null; razon_social: string | null; responsable_datos: string | null;
   pausado_por_cartera: boolean; google_refresh_token: string | null; google_calendario: string | null; agenda: Agenda; pasarela: Pasarela | null; pasarela_llave: string | null;
+  ia_modo: 'automatico' | 'sugerir' | 'apagado'; ia_reactivar_horas: number | null; ia_sin_saldo_at: string | null;
 };
 type SB = ReturnType<typeof admin>;
 
@@ -171,8 +173,20 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
     if (!si) return;
   }
 
-  // 4. Si está con una persona, el agente no está activo o el servicio está pausado por cartera, no responde
-  if (contacto.en_humano || !negocio.agente_activo || negocio.pausado_por_cartera) return;
+  // 4. IA apagada, agente sin activar o servicio pausado por cartera: no hace nada
+  if (!negocio.agente_activo || negocio.pausado_por_cartera || negocio.ia_modo === 'apagado') return;
+  // La IA vuelve sola a un chat pausado si la persona no ha escrito en las horas configuradas (como en el ERP)
+  if (contacto.en_humano && negocio.ia_reactivar_horas) {
+    const { data: ult } = await sb.from('mensajes').select('created_at').eq('contacto_id', contacto.id).eq('autor', 'humano').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const desde = Math.max(ult ? Date.parse(ult.created_at) : 0, contacto.ia_pausada_at ? Date.parse(contacto.ia_pausada_at) : 0);
+    if (desde && Date.now() - desde > negocio.ia_reactivar_horas * 36e5) {
+      await sb.from('contactos').update({ en_humano: false, asignado_a: null, motivo_humano: null, ia_pausada_at: null }).eq('id', contacto.id);
+      contacto.en_humano = false;
+    }
+  }
+  // Chat pausado o modo "solo sugerencias": la IA prepara la respuesta y la persona decide si la envía
+  const soloSugerir = contacto.en_humano || negocio.ia_modo === 'sugerir';
+  if (soloSugerir && boton) return;
 
   const { data: filasMod } = await sb.from('negocio_modulos').select('modulo, activo').eq('negocio_id', negocio.id);
   const modulos = modulosDe(negocio.plan as Plan, filasMod ?? []);
@@ -222,15 +236,22 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   const historial: Turno[] = (hist ?? []).reverse().filter((h) => h.texto).map((h) => ({
     rol: h.autor === 'cliente' ? 'cliente' : 'agente', texto: h.texto!, hora: new Date(h.created_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' }),
   }));
-  const ctx = await contextoAgente(sb, negocio.id, modulos);
   let resultado: Awaited<ReturnType<typeof responder>>;
-  try { resultado = await responder(ctx, historial); }
+  let ctx: Awaited<ReturnType<typeof contextoAgente>>;
+  try { ctx = await contextoAgente(sb, negocio.id, modulos); resultado = await responder(ctx, historial); }
   catch (e) {
-    const msg = (e as Error).message;
-    // Sin crédito en la cuenta de Claude: alerta a NBC (del ERP: lib/ai-credit-alert.ts)
-    await sb.from('alertas').insert({ negocio_id: negocio.id, tipo: 'agente_caido', detalle: SIN_SALDO.test(msg) ? 'La cuenta de Claude se quedó sin crédito: recargar ya.' : `El agente falló: ${msg.slice(0, 200)}` });
+    // Sin clave, clave rechazada o cuenta sin saldo: lo resuelve el dueño, se le avisa máximo cada 6 horas
+    const clave = problemaDeClave(e);
+    if (clave) {
+      const avisar = !negocio.ia_sin_saldo_at || Date.now() - Date.parse(negocio.ia_sin_saldo_at) > 6 * 36e5;
+      if (avisar) {
+        await sb.from('negocios').update({ ia_sin_saldo_at: new Date().toISOString() }).eq('id', negocio.id);
+        await alertar(sb, negocio, 'agente_caido', `La IA no está respondiendo a tus clientes. ${clave} Mientras tanto, contéstales desde Conversaciones.`);
+      }
+    } else await sb.from('alertas').insert({ negocio_id: negocio.id, tipo: 'agente_caido', detalle: `El agente falló: ${(e as Error).message.slice(0, 200)}` });
     return;
   }
+  if (negocio.ia_sin_saldo_at) await sb.from('negocios').update({ ia_sin_saldo_at: null }).eq('id', negocio.id);
   if (resultado.uso) {
     await sb.from('consumo').insert([
       { negocio_id: negocio.id, tipo: 'tokens_entrada', cantidad: (resultado.uso.input_tokens ?? 0) + (resultado.uso.cache_read_input_tokens ?? 0) + (resultado.uso.cache_creation_input_tokens ?? 0) },
@@ -252,6 +273,11 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   if (o.valor_venta > 0) cambios.valor_venta = o.valor_venta;
   if (o.no_contactar) cambios.comercial = false;
   if (Object.keys(cambios).length) await sb.from('contactos').update(cambios).eq('id', contacto.id);
+  if (soloSugerir) {
+    await sb.from('contactos').update({ ia_sugerencia: respuesta || null, ia_sugerencia_at: new Date().toISOString() }).eq('id', contacto.id);
+    if (o.falta_informacion) await sb.from('sin_respuesta').insert({ negocio_id: negocio.id, pregunta: o.falta_informacion, contacto_id: contacto.id });
+    return;
+  }
   if (o.no_contactar) await sb.from('consentimientos').insert({ negocio_id: negocio.id, contacto_id: contacto.id, aviso_version: AVISO_VERSION, aceptado: false, tipo: 'comercial', evidencia: `Pidió no recibir más mensajes (${m.id})` });
   if (o.etapa === 'ganado' && contacto.etapa !== 'ganado') await registrarVenta(sb, negocio.id, contacto.id, o.valor_venta || 0, 'agente', contacto.sede_id);
   const quien = contacto.nombre ?? o.nombre_cliente ?? m.perfil ?? 'Un cliente';
@@ -261,7 +287,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   }
   if (o.falta_informacion) await sb.from('sin_respuesta').insert({ negocio_id: negocio.id, pregunta: o.falta_informacion, contacto_id: contacto.id });
   if (o.atender_persona) {
-    await sb.from('contactos').update({ en_humano: true, motivo_humano: o.motivo || o.resumen }).eq('id', contacto.id);
+    await sb.from('contactos').update({ en_humano: true, motivo_humano: o.motivo || o.resumen, ia_pausada_at: new Date().toISOString() }).eq('id', contacto.id);
     await alertar(sb, negocio, 'humano', `${quien} (${donde}) necesita una persona: ${o.motivo || o.resumen}`);
   }
 
@@ -369,4 +395,20 @@ export async function alertar(sb: SB, negocio: { id: string; humano_whatsapp: st
     if (plantilla) await wa.enviarPlantilla(c, negocio.humano_whatsapp, plantilla, [detalle.slice(0, 900)]);
     else await wa.enviarTexto(c, negocio.humano_whatsapp, `🔔 ${detalle}`);
   } catch (e) { console.error('[alerta]', e); }
+}
+
+/** Sugerencia de respuesta para la persona que atiende (no se envía). Guarda el consumo. */
+export async function sugerir(sb: SB, negocioId: string, contactoId: string) {
+  const { data: hist } = await sb.from('mensajes').select('autor, texto, created_at').eq('contacto_id', contactoId)
+    .neq('autor', 'sistema').order('created_at', { ascending: false }).limit(30);
+  const historial: Turno[] = (hist ?? []).reverse().filter((h) => h.texto).map((h) => ({
+    rol: h.autor === 'cliente' ? 'cliente' : 'agente', texto: h.texto!, hora: new Date(h.created_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' }),
+  }));
+  if (!historial.length) return { texto: '' };
+  const ctx = await contextoAgente(sb, negocioId);
+  const r = await responder(ctx, historial);
+  if (r.uso) await sb.from('consumo').insert({ negocio_id: negocioId, tipo: 'ia_usd', cantidad: costoUsd(r.modelo, r.uso) });
+  const texto = r.salida?.respuesta.trim() ?? '';
+  if (texto) await sb.from('contactos').update({ ia_sugerencia: texto, ia_sugerencia_at: new Date().toISOString() }).eq('id', contactoId);
+  return { texto };
 }

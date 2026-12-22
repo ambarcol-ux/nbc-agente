@@ -23,7 +23,8 @@ function datos(): Record<string, Fila[]> {
       { tema: 'Empezar', titulo: 'Llenar el formulario guiado', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
       { tema: 'CRM', titulo: 'Tomar una conversación y devolverla al agente', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
     ], created_at: hace(90 * 1440) }];
-  const base = { agencia_id: AG, wa_token: 'demo', page_token: null, coexistencia: true, humano_nombre: 'Laura', humano_whatsapp: '573001112233', aviso_privacidad: null,
+  const base = { ia_modo: 'automatico', ia_reactivar_horas: 12, ia_modelo: 'rapido', ia_aprender_solo: true, ia_instrucciones: 'Tutea al cliente y usa máximo un emoji por mensaje.\nNunca ofrezcas descuentos de más del 10 %.', ia_sin_saldo_at: null, anthropic_clave: null, anthropic_clave_fin: null, ia_aprendio_at: null,
+    agencia_id: AG, wa_token: 'demo', page_token: null, coexistencia: true, humano_nombre: 'Laura', humano_whatsapp: '573001112233', aviso_privacidad: null,
     pausado_por_cartera: false, agenda: { duracion_min: 60, dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }, google_calendario: 'primary', ultimo_mensaje_at: hace(4), plantilla_recordatorio: null,
     etapas_produccion: ['Recibido', 'En proceso', 'Control de calidad', 'Listo', 'Entregado'] };
   t.negocios = [
@@ -63,7 +64,7 @@ function datos(): Record<string, Fila[]> {
     ['María Fernanda', 'whatsapp', 'tibio', 'interesado', '573125550003', 70, [['c', 'Buenas, ¿hacen domicilios a Barzal?'], ['a', '¡Hola María Fernanda! Sí, al Barzal el domicilio vale $5.000. ¿Qué te gustaría pedir?'], ['c', 'Estoy mirando, ¿qué me recomiendas para 4?'], ['a', 'Para 4 la picada familiar ($95.000) es la favorita. ¿Te la separo?']]],
     ['Jorge Pérez', 'whatsapp', 'frio', 'perdido', '573135550004', 1500, [['c', 'precio'], ['a', '¡Hola! La carne a la llanera vale $42.000. ¿Para cuántas personas sería?'], ['c', 'muy caro'], ['a', 'Te entiendo. Esta semana hay 2x1 en jugos naturales. Cuando quieras, aquí estoy.']], { notas: 'Objeción: precio' }],
     ['Lina Vargas', 'messenger', 'tibio', 'conversando', 'fb_5531', 180, [['c', '¿Abren el 24 de diciembre?'], ['a', '¡Hola Lina! El 24 abrimos de 12 m a 6 p. m. ¿Quieres reservar?']]],
-    ['Carlos Mejía', 'whatsapp', 'caliente', 'negociando', '573145550006', 12, [['c', 'Necesito hablar con alguien para un evento de 30 personas'], ['a', 'Claro, Carlos. Ya le aviso a Laura para que te escriba en unos minutos.'], ['h', 'Hola Carlos, soy Laura. Con gusto te ayudo con el evento. ¿Qué fecha tienes en mente?']], { en_humano: true, motivo_humano: 'Evento de 30 personas', asignado_a: 'd9000000-0000-4000-8000-000000000003' }],
+    ['Carlos Mejía', 'whatsapp', 'caliente', 'negociando', '573145550006', 12, [['c', 'Necesito hablar con alguien para un evento de 30 personas'], ['a', 'Claro, Carlos. Ya le aviso a Laura para que te escriba en unos minutos.'], ['h', 'Hola Carlos, soy Laura. Con gusto te ayudo con el evento. ¿Qué fecha tienes en mente?']], { en_humano: true, motivo_humano: 'Evento de 30 personas', asignado_a: 'd9000000-0000-4000-8000-000000000003', ia_pausada_at: hace(11), ia_sugerencia: 'Perfecto, Carlos. Para 30 personas te recomiendo el menú de parrilla con carpa: $80.000 por persona con bebida. ¿Te sirve el sábado 27 o prefieres otra fecha?', ia_sugerencia_at: hace(2) }],
     ['Diana Ruiz', 'whatsapp', 'tibio', 'ganado', '573155550007', 3000, [['c', 'Quiero pedir una picada'], ['a', '¡Hola Diana! La picada familiar vale $95.000. ¿A qué dirección te la envío?'], ['c', 'Calle 35 #20-15'], ['a', 'Perfecto, llega en unos 40 minutos.']], { valor_venta: 100000 }],
     ['Sebastián Torres', 'whatsapp', 'frio', 'conversando', '573165550008', 4000, [['c', '🎤 (nota de voz) Hola, ¿tienen parqueadero?'], ['a', '🔊 Sí, tenemos parqueadero gratis para clientes.']]],
   ];
@@ -87,6 +88,10 @@ function datos(): Record<string, Fila[]> {
   t.consumo = t.contactos.filter((c) => c.negocio_id === N1).map((c) => ({ id: uid(), negocio_id: N1, tipo: 'conversacion', cantidad: 1, created_at: c.created_at }))
     .concat([{ id: uid(), negocio_id: N1, tipo: 'ia_usd', cantidad: 1.84, created_at: hace(100) }, { id: uid(), negocio_id: N1, tipo: 'voz_tts_car', cantidad: 21000, created_at: hace(100) },
       { id: uid(), negocio_id: N2, tipo: 'conversacion', cantidad: 1, created_at: hace(100) }, { id: uid(), negocio_id: N2, tipo: 'ia_usd', cantidad: 3.1, created_at: hace(100) }]);
+  t.ia_chat = [
+    { id: uid(), negocio_id: N1, rol: 'dueno', texto: 'Desde enero el domicilio vale $6.000 en toda la ciudad.', guardado: null, user_id: null, created_at: hace(300) },
+    { id: uid(), negocio_id: N1, rol: 'ia', texto: 'Anotado: desde enero el domicilio cuesta $6.000 en toda la ciudad. Se lo diré así a los clientes.', guardado: 'Domicilio desde enero', user_id: null, created_at: hace(299) },
+  ];
   t.alertas = [{ id: uid(), negocio_id: N1, tipo: 'cliente_caliente', detalle: 'Cliente caliente: Camila Rojas (+573105550001). Quiere mesa para 6 el sábado.', atendida: false, created_at: hace(6) },
     { id: uid(), negocio_id: N1, tipo: 'venta', detalle: 'Pago recibido: $83.000 de Andrés Gómez (Mamona para 2 + domicilio).', atendida: false, created_at: hace(25) },
     { id: uid(), negocio_id: N1, tipo: 'humano', detalle: 'Carlos Mejía (+573145550006) necesita una persona: evento de 30 personas.', atendida: false, created_at: hace(12) },

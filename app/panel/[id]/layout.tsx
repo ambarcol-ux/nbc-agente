@@ -18,6 +18,7 @@ const ANTES: ItemMenu[] = [
 // Módulos en el orden del menú (solo aparecen los activos)
 const DE_MODULOS: Modulo[] = ['remarketing', 'cobranza', 'pauta', 'inventario', 'agenda', 'contratos', 'produccion', 'caja', 'facturacion', 'personas', 'proveedores', 'gerencial', 'marketing', 'aliados'];
 const DESPUES: ItemMenu[] = [
+  { ruta: 'ia', nombre: 'Inteligencia artificial', icono: 'neuro', grupo: 'Agente' },
   { ruta: 'conocimiento', nombre: 'Lo que sabe el agente', icono: 'saber', grupo: 'Agente' },
   { ruta: 'formulario', nombre: 'Formulario', icono: 'formulario', grupo: 'Agente' },
   { ruta: 'pruebas', nombre: 'Pruebas', icono: 'pruebas', grupo: 'Agente' },
