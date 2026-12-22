@@ -1,4 +1,4 @@
-# Plataforma de agente de ventas por WhatsApp (marca NBC)
+# Plataforma de agente de ventas por WhatsApp (TuChat)
 
 Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrenado en neuroventas, con su CRM, su tablero y la implementación guiada. Encima de eso, cada negocio activa solo los módulos de gestión que necesita (inventario, agenda, contratos, caja, facturación, personas y más). El repo del ERP Ámbar no se toca: los módulos se escribieron de nuevo aquí, multiempresa desde el principio.
 
@@ -30,6 +30,15 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 | Cobro de NBC a sus clientes: implementación, mensualidad y conversaciones extra con enlace de pago; pausa a los 15 días sin pagar y reactivación al pagar | `lib/facturacion.ts`, `app/api/cron/facturas`, `app/panel/[id]/pagos` |
 | Finanzas de la alianza: reparto 60/40 y 50/50, fondo de pauta, cartera y referidos al ERP (20 % + 15 %) | `lib/finanzas.ts`, `app/admin/finanzas` |
 | Soporte de primer nivel con IA (crea el ticket si hace falta una persona) y centro de ayuda con videos | `lib/soporte.ts`, `components/AsistenteSoporte.tsx`, `app/panel/[id]/ayuda`, `app/admin/ayuda` |
+
+## Marca: TuChat o NBC
+
+La marca se elige con la variable `NEXT_PUBLIC_MARCA` en Vercel: `tuchat` (por defecto) o `nbc`. Cambia nombre, logo, ícono, colores y los textos públicos; se define en `lib/marca.ts` y los archivos están en `public/marca`. Hay que volver a publicar después de cambiarla.
+
+- Los datos de "Marca blanca" (tabla `agencias`) siguen mandando si alguien pone un nombre, logo o colores propios. Si conservan los de TuChat o NBC, manda la marca activa.
+- La versión completa de antes del cambio está en la rama `version-nbc`.
+- Nombres internos que no se tocaron porque los usan la base de datos, Vercel o las pasarelas: variables `NBC_*`, tabla `facturas_nbc` y avisos de pago con `?n=nbc`.
+- La metodología de ventas es de NBC. En finanzas y en las instrucciones del agente (solo las ve el equipo) se sigue nombrando a NBC como socio.
 
 ## Planes y módulos
 

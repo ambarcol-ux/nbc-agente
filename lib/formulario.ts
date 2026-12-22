@@ -1,4 +1,6 @@
 // Formulario de implementación guiado: 10 pasos, con ejemplos, guardado de avance y adaptado al sector.
+import { MARCA } from './marca.ts';
+
 export type Campo = {
   id: string; etiqueta: string; ejemplo: string;
   tipo?: 'texto' | 'largo' | 'lista' | 'opcion' | 'archivo';
@@ -41,7 +43,7 @@ export const PASOS: Paso[] = [
   { n: 4, titulo: 'Preguntas frecuentes', ayuda: 'Las 10 que más te hacen, con la respuesta que das hoy.', campos: [
     { id: 'faq', etiqueta: 'Pregunta y respuesta (una por línea, separadas por "→")', ejemplo: '¿Tienen opción vegetariana? → Sí, la arepa de queso con maduro', tipo: 'lista' },
   ] },
-  { n: 5, titulo: 'Cliente y objeciones', ayuda: 'Las combinamos con los guiones de neuroventas de NBC.', campos: [
+  { n: 5, titulo: 'Cliente y objeciones', ayuda: `Las combinamos con ${MARCA.textos.guiones}.`, campos: [
     { id: 'quien_compra', etiqueta: '¿Quién te compra y por qué?', ejemplo: 'Familias del barrio que no quieren cocinar el fin de semana', tipo: 'largo' },
     { id: 'objeciones', etiqueta: 'Las 5 objeciones más comunes y cómo las respondes hoy (una por línea, "→")', ejemplo: 'Está caro → El combo alcanza para 4 y trae jugos', tipo: 'lista' },
   ] },

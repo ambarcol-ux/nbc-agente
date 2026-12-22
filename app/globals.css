@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
-/* Paleta "Neuro Índigo". Marca blanca: --primario y --primario-oscuro se pueden cambiar por agencia */
+/* Los colores de la marca activa (lib/marca.ts) se aplican en app/layout.tsx y reemplazan estos.
+   Marca blanca: --primario y --primario-oscuro se pueden cambiar por agencia */
 :root {
   --fondo: #F5F6FA;          /* Niebla: fondo general */
   --tarjeta: #FFFFFF;        /* Blanco: tarjetas */
   --borde: #E5E7EF;          /* Línea */
   --texto: #111827;          /* Tinta */
   --suave: #6B7280;          /* Pizarra: texto secundario */
-  --primario: #5B4BDB;       /* Índigo neuro: marca, botones, gráficas */
-  --primario-oscuro: #4535C2;/* Índigo profundo: enlaces y texto de acento */
-  --primario-suave: #EEECFC; /* Lavanda: fondos de acento */
+  --primario: #2B4BFF;       /* Azul: marca, botones, gráficas */
+  --primario-oscuro: #1E37CC;/* Azul profundo: enlaces y texto de acento */
+  --primario-suave: #E9EDFF; /* Azul claro: fondos de acento */
   --menu: #0F172A;           /* Noche: menú lateral */
   --menu-texto: #94A3B8;
   --burbuja: #F1F2F6;        /* Mensaje del cliente en el chat */

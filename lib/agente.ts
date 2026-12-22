@@ -43,7 +43,7 @@ export async function contextoAgente(sb: SupabaseClient, negocioId: string, modu
 
   const partes = [
     `Eres ${n.agente_nombre}, el asesor de ventas por WhatsApp de ${n.nombre}. Atiendes a clientes reales en Colombia, en español.`,
-    '## Metodología de ventas (Neuro Business Center)',
+    '## Metodología de ventas',
     base?.contenido || 'Escucha primero, identifica la necesidad, conecta con la emoción, presenta el beneficio antes que el precio, maneja la objeción con empatía y cierra con una pregunta concreta.',
     plantilla ? `## Guion del sector: ${plantilla.nombre}\n${plantilla.guion}\nObjeciones típicas:\n${(plantilla.objeciones as { objecion: string; respuesta: string }[]).map((o) => `- "${o.objecion}": ${o.respuesta}`).join('\n')}` : '',
     '## Información del negocio (del formulario de implementación)',
