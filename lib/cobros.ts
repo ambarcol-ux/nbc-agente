@@ -36,10 +36,14 @@ export async function pagoConfirmado(sb: SB, ambito: Ambito, buscar: { referenci
       // Cuota de un lote: es un abono de su promesa, no una venta nueva. Si no se puede aplicar (ya estaba pagada, por ejemplo), lo revisa una persona
       try { await registrarPago(sb, c.negocio_id, await modulosNegocio(sb, c.negocio_id, n?.plan ?? 'responde'), c.venta_lote_id, { valor: Number(c.valor), metodo: 'otro', nota: `Enlace de pago ${c.referencia}`, origen: 'cobro_chat' }); }
       catch (e) { console.error('[pago lote]', c.id, e); if (n) await alertar(sb, n, 'humano', `Entró un pago de ${pesos(Number(c.valor))} por enlace (${c.referencia}) y no se pudo aplicar a la cuota: ${(e as Error).message}`); }
+    } else if (c.pago_pendiente_id) {
+      // Recordatorio de pago: salda el pendiente, no es una venta nueva. Si ya estaba pagado o anulado, lo revisa una persona
+      const { data: p } = await sb.from('pagos_pendientes').update({ estado: 'pagado', pagado_at: new Date().toISOString() }).eq('id', c.pago_pendiente_id).eq('negocio_id', c.negocio_id).eq('estado', 'pendiente').select('id');
+      if (!p?.length && n) await alertar(sb, n, 'humano', `Entró un pago de ${pesos(Number(c.valor))} por enlace (${c.referencia}), pero ese pendiente ya estaba pagado o anulado.`);
     } else await registrarVenta(sb, c.negocio_id, c.contacto_id, valor ?? Number(c.valor), 'agente');
     const k = c.contacto as unknown as { wa_id: string; canal: 'whatsapp' | 'instagram' | 'messenger'; nombre: string | null };
     const canal = await canalDeContacto(sb, c.negocio_id, k.canal);
-    const texto = `¡Recibimos tu pago de ${pesos(valor ?? Number(c.valor))}! ${c.venta_lote_id ? 'Gracias por tu pago' : 'Gracias por tu compra'} 🙌`;
+    const texto = `¡Recibimos tu pago de ${pesos(valor ?? Number(c.valor))}! ${c.venta_lote_id || c.pago_pendiente_id ? 'Gracias por tu pago' : 'Gracias por tu compra'} 🙌`;
     if (canal) {
       const id = await canal.texto(k.wa_id, texto).catch(() => undefined);
       await sb.from('mensajes').insert({ negocio_id: c.negocio_id, contacto_id: c.contacto_id, direccion: 'saliente', autor: 'sistema', texto, wa_message_id: id ?? null });

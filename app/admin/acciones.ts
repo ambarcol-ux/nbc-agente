@@ -25,7 +25,8 @@ export async function crearNegocio(f: FormData) {
   if (mods.length) await sb.from('negocio_modulos').insert(mods.map((modulo) => ({ negocio_id: n.id, modulo })));
   const correo = String(f.get('correo') ?? '').trim();
   if (correo) {
-    const userId = await invitarUsuario(correo);
+    const clave = String(f.get('clave') ?? '');
+    const userId = await invitarUsuario(correo, clave.length >= 10 ? clave : undefined);
     if (userId) await sb.from('miembros').insert({ user_id: userId, negocio_id: n.id, rol: 'dueno' });
   }
   await sb.from('alertas').insert({ negocio_id: n.id, tipo: 'cliente_nuevo', detalle: `Cliente nuevo: ${f.get('nombre')} (${f.get('plan')}). Formulario enviado a ${correo || 'sin correo'}.` });
