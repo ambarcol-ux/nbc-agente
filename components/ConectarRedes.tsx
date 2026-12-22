@@ -1,8 +1,11 @@
 'use client';
 import Script from 'next/script';
+import FaltaMeta from '@/components/FaltaMeta';
 import { useEffect, useState } from 'react';
 
 type FBR = { init: (o: object) => void; login: (cb: (r: { authResponse?: { accessToken?: string } }) => void, o: object) => void };
+
+const APP = process.env.NEXT_PUBLIC_META_APP_ID;
 
 /** Conecta la página de Facebook (Messenger) y la cuenta de Instagram profesional enlazada. */
 export default function ConectarRedes({ negocioId, actual }: { negocioId: string; actual: string | null }) {
@@ -12,8 +15,9 @@ export default function ConectarRedes({ negocioId, actual }: { negocioId: string
   const [paginas, setPaginas] = useState<{ id: string; nombre: string; instagram: string | null }[]>([]);
 
   useEffect(() => {
+    if (!APP) return;
     const fb = () => (window as unknown as { FB?: FBR }).FB;
-    const iniciar = () => { fb()!.init({ appId: process.env.NEXT_PUBLIC_META_APP_ID, xfbml: false, version: process.env.NEXT_PUBLIC_META_GRAPH_VERSION || 'v26.0' }); setListo(true); };
+    const iniciar = () => { fb()!.init({ appId: APP, xfbml: false, version: process.env.NEXT_PUBLIC_META_GRAPH_VERSION || 'v26.0' }); setListo(true); };
     if (fb()) iniciar(); else (window as unknown as { fbAsyncInit: () => void }).fbAsyncInit = iniciar;
   }, []);
 
@@ -36,10 +40,11 @@ export default function ConectarRedes({ negocioId, actual }: { negocioId: string
 
   return (
     <div className="tarjeta p-6">
-      <Script src="https://connect.facebook.net/es_LA/sdk.js" strategy="afterInteractive" />
+      {APP && <Script src="https://connect.facebook.net/es_LA/sdk.js" strategy="afterInteractive" onError={() => setEstado('No se pudo cargar Meta. Si usas un bloqueador de anuncios, desactívalo en esta página y recarga.')} />}
       <h2 className="text-2xl">Instagram y Messenger</h2>
       <p className="mt-2 text-sm text-suave">El mismo agente responde los mensajes directos de tu Instagram y de tu página de Facebook. Tu Instagram debe ser profesional y estar enlazado a la página.</p>
-      <button disabled={!listo} onClick={conectar} className="boton boton-primario mt-4">{listo ? 'Conectar Instagram y Messenger' : 'Cargando…'}</button>
+      {!APP && <FaltaMeta />}
+      <button disabled={!listo} onClick={conectar} className="boton boton-primario mt-4">{listo || !APP ? 'Conectar Instagram y Messenger' : 'Cargando…'}</button>
       {estado && <p className="mt-3 text-sm text-primario-oscuro">{estado}</p>}
       {paginas.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{paginas.map((p) => <button key={p.id} className="boton boton-linea text-sm" onClick={() => enviar(token, p.id)}>{p.nombre}{p.instagram ? ` · @${p.instagram}` : ''}</button>)}</div>}
     </div>
