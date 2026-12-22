@@ -74,6 +74,13 @@ function datos(): Record<string, Fila[]> {
     conv.forEach(([q, texto], j) => t.mensajes.push({ id: uid(), negocio_id: N1, contacto_id: id, direccion: q === 'c' ? 'entrante' : 'saliente', autor: { c: 'cliente', a: 'agente', h: 'humano', s: 'sistema' }[q], tipo: texto.startsWith('🎤') || texto.startsWith('🔊') ? 'audio' : 'texto', texto, created_at: hace(min + (conv.length - j) * 2 - (q === 'c' ? 0 : 1.9)) }));
     if (etapa === 'ganado') t.ventas.push({ id: uid(), negocio_id: N1, contacto_id: id, valor: extra?.valor_venta ?? 0, por: 'agente', recuperada: i === 6, created_at: hace(min) });
   });
+  t.publicaciones_demo = [['pub1', 'Mamona para compartir este fin de semana 🔥 Comenta INFO y te contamos.', 90, 3], ['pub2', 'Menú de Navidad: reserva tu mesa con tiempo.', 4000, 0]]
+    .map(([id, caption, min, n]) => ({ id, negocio_id: N1, caption, media_type: 'IMAGE', timestamp: hace(min as number), comments_count: n }));
+  t.comentarios_demo = [
+    { id: 'com1', media_id: 'pub1', username: 'natalia.reyes', text: 'INFO por favor, ¿para cuántas personas alcanza?', timestamp: hace(12) },
+    { id: 'com2', media_id: 'pub1', username: 'juancho_llanero', text: '¿Hacen domicilio a La Esperanza?', timestamp: hace(35), replies: { data: [{ id: 'com2r', username: 'lafogata.villavo', text: '¡Hola! Sí, el domicilio vale $5.000.', timestamp: hace(30) }] } },
+    { id: 'com3', media_id: 'pub1', username: 'gana.dinero.ya', text: 'Gana dinero desde tu casa, entra a mi perfil', timestamp: hace(50), hidden: true },
+  ];
   // Más actividad para el tablero (30 días)
   for (let k = 0; k < 60; k++) {
     const id = `d3000000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`, min = (k * 677) % (29 * 1440) + 200;
@@ -338,7 +345,7 @@ class Consulta implements PromiseLike<{ data: any; error: any; count: number | n
     const t = (tablas()[this.tabla] ??= []);
     let filas: Fila[];
     if (this.modo === 'insertar') {
-      const nuevas = (Array.isArray(this.cambios) ? this.cambios : [this.cambios]).map((v: Fila) => ({ id: uid(), created_at: new Date().toISOString(), ...v }));
+      const nuevas = (Array.isArray(this.cambios) ? this.cambios : [this.cambios]).map((v: Fila) => ({ id: uid(), created_at: new Date().toISOString(), ...(this.tabla === 'contactos' ? { temperatura: 'frio', etapa: 'nuevo', en_humano: false } : {}), ...v }));
       t.push(...nuevas); filas = nuevas;
     } else {
       filas = t.filter((r) => this.filtros.every((fn) => fn(r)));

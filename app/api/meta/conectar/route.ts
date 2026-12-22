@@ -3,6 +3,12 @@ import { json, permiso } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { GRAPH } from '@/lib/whatsapp';
 
+// Los que se piden en ConectarRedes, con lo que deja de funcionar si la persona los quita en la ventana de Meta
+const PERMISOS: Record<string, string> = {
+  pages_messaging: 'mensajes de Messenger', pages_manage_metadata: 'recibir mensajes', pages_read_engagement: 'leer la página',
+  instagram_basic: 'cuenta de Instagram', instagram_manage_messages: 'mensajes de Instagram', instagram_manage_comments: 'comentarios de Instagram',
+};
+
 const Cuerpo = z.object({ negocio_id: z.string().uuid(), token: z.string(), page_id: z.string().optional() });
 
 // Conecta Instagram y Messenger (todos los planes): página de Facebook + cuenta de Instagram profesional enlazada.
@@ -24,7 +30,11 @@ export async function POST(req: Request) {
     const sus = await fetch(`${GRAPH()}/${pag.id}/subscribed_apps`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ subscribed_fields: 'messages,messaging_postbacks,messaging_referrals', access_token: pag.access_token }) });
     if (!sus.ok) throw new Error(`No se pudo suscribir la página: ${(await sus.json()).error?.message}`);
-    await admin().from('negocios').update({ fb_page_id: pag.id, ig_id: pag.instagram_business_account?.id ?? null, page_token: pag.access_token }).eq('id', b.data.negocio_id);
-    return json({ ok: true, pagina: pag.name, instagram: pag.instagram_business_account?.username ?? null });
+    const { error } = await admin().from('negocios').update({ fb_page_id: pag.id, ig_id: pag.instagram_business_account?.id ?? null, page_token: pag.access_token }).eq('id', b.data.negocio_id);
+    if (error?.code === '23505') return json({ error: 'Esa página o ese Instagram ya está conectado a otra empresa de la plataforma.' }, 409);
+    if (error) throw new Error(`Meta conectó la página, pero no se pudo guardar: ${error.message}`);
+    const dados = await (await fetch(`${GRAPH()}/me/permissions?access_token=${largo.access_token}`)).json().catch(() => ({})) as { data?: { permission: string; status: string }[] };
+    const faltan = dados.data ? Object.entries(PERMISOS).filter(([k]) => !dados.data!.some((x) => x.permission === k && x.status === 'granted')).map(([, v]) => v) : [];
+    return json({ ok: true, pagina: pag.name, instagram: pag.instagram_business_account?.username ?? null, faltan });
   } catch (e) { return json({ error: (e as Error).message }, 502); }
 }

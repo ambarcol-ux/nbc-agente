@@ -13,6 +13,7 @@ const NUEVOS: Modulo[] = ['lotes', 'pos', 'asistencia'];
 const ANTES: ItemMenu[] = [
   { ruta: '', nombre: 'Tablero', icono: 'tablero', grupo: 'Ventas' },
   { ruta: 'conversaciones', nombre: 'CRM y chats', icono: 'chats', grupo: 'Ventas' },
+  { ruta: 'comentarios', nombre: 'Comentarios de Instagram', icono: 'comentarios', grupo: 'Ventas' },
   { ruta: 'embudo', nombre: 'Embudo', icono: 'embudo', grupo: 'Ventas' },
 ];
 // Módulos en el orden del menú (solo aparecen los activos)
