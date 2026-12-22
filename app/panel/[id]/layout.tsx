@@ -23,6 +23,7 @@ const DESPUES: ItemMenu[] = [
   { ruta: 'formulario', nombre: 'Formulario', icono: 'formulario', grupo: 'Agente' },
   { ruta: 'pruebas', nombre: 'Pruebas', icono: 'pruebas', grupo: 'Agente' },
   { ruta: 'whatsapp', nombre: 'WhatsApp', icono: 'whatsapp', grupo: 'Conexiones' },
+  { ruta: 'plantillas', nombre: 'Plantillas de WhatsApp', icono: 'plantillas', grupo: 'Conexiones' },
   { ruta: 'integraciones', nombre: 'Integraciones', icono: 'integraciones', grupo: 'Conexiones' },
   { ruta: 'modulos', nombre: 'Módulos', icono: 'modulos', grupo: 'Cuenta' },
   { ruta: 'sedes', nombre: 'Sedes', icono: 'sede', grupo: 'Cuenta' },
