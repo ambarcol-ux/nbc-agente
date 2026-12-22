@@ -3,7 +3,7 @@
 import { admin } from './supabase';
 import * as wa from './whatsapp';
 import { canalMeta, canalWhatsapp, nombrePerfil, type Canal, type TipoCanal } from './canales';
-import { vozATexto, textoAVoz } from './voz';
+import { ErrorVoz, hayRespuestaConVoz, textoAVoz, vozATexto, VOZ_FALLIDA, VOZ_SIN_AUTORIZAR } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
 import { costoUsd } from './consumo-ia';
@@ -128,23 +128,16 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   }
   if (!contacto) return;
 
-  // 2. Las notas de voz se transcriben
-  let texto = m.texto;
-  if (m.tipo === 'audio' && m.audio) {
-    try {
-      const { datos, mime } = await m.audio();
-      const t = await vozATexto(datos, mime);
-      texto = t.texto;
-      await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'voz_stt_seg', cantidad: t.segundos });
-    } catch (e) { console.error('[voz]', e); texto = '(nota de voz que no se pudo escuchar)'; }
-  }
-
+  // 2. El mensaje queda en el chat. Las notas de voz se pasan a texto después, y solo si el cliente ya autorizó sus datos:
+  // el audio sale a un tercero (Groq), y así un reintento de Meta tampoco lo cobra dos veces
+  let texto = m.tipo === 'audio' && m.audio ? (contacto.consentimiento_at ? VOZ_FALLIDA : VOZ_SIN_AUTORIZAR) : m.texto;
   const { error: dup } = await sb.from('mensajes').insert({
     negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'entrante', autor: 'cliente', tipo: m.tipo, texto, media_id: m.mediaId ?? null, wa_message_id: m.id,
   });
   if (dup) return; // Meta reintenta el webhook: ya lo procesamos
   await sb.from('contactos').update({ ultimo_mensaje_at: new Date().toISOString(), ...(contacto.etapa === 'nuevo' ? { etapa: 'conversando' } : {}) }).eq('id', contacto.id);
   await canal.leido?.(m.id).catch(() => {});
+  if (contacto.consentimiento_at && m.tipo === 'audio' && m.audio) texto = await pasarATexto(sb, negocio.id, m.id, m.audio);
 
   const decir = (t: string, autor = 'agente') => enviar(sb, canal, negocio.id, contacto!.id, m.de, t, autor);
 
@@ -160,6 +153,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
         return;
       }
       await sb.from('contactos').update({ consentimiento_at: new Date().toISOString() }).eq('id', contacto.id);
+      await pasarPendientes(sb, negocio.id, contacto.id, canal);
       // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581)
       const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
       const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
@@ -326,7 +320,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
 
   if (!respuesta) return;
   // Si el cliente habló con nota de voz, respondemos con voz mientras queden minutos del plan
-  if (m.tipo === 'audio' && canal.audio && !respuesta.includes('http') && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
+  if (m.tipo === 'audio' && canal.audio && hayRespuestaConVoz() && !respuesta.includes('http') && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
     try {
       const audio = await textoAVoz(respuesta);
       const id = await canal.audio(m.de, audio);
@@ -336,6 +330,37 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
     } catch (e) { console.error('[tts]', e); }
   }
   await decir(respuesta);
+}
+
+/** Pasa una nota de voz a texto y la guarda en su mensaje. Si falla, el chat sigue y el equipo recibe una alerta si hay algo que arreglar. */
+async function pasarATexto(sb: SB, negocioId: string, mensajeId: string, bajar: () => Promise<{ datos: ArrayBuffer; mime: string }>) {
+  let texto = VOZ_FALLIDA;
+  try {
+    const { datos, mime } = await bajar();
+    const t = await vozATexto(datos, mime);
+    texto = t.texto || VOZ_FALLIDA;
+    await sb.from('consumo').insert({ negocio_id: negocioId, tipo: 'voz_stt_seg', cantidad: t.segundos });
+  } catch (e) {
+    console.error('[voz]', negocioId, (e as Error).message);
+    const aviso = e instanceof ErrorVoz ? e.aviso : undefined;
+    if (aviso) {
+      const { count } = await sb.from('alertas').select('id', { count: 'exact', head: true }).eq('negocio_id', negocioId).eq('tipo', 'notas_de_voz').eq('atendida', false);
+      if (!count) await sb.from('alertas').insert({ negocio_id: negocioId, tipo: 'notas_de_voz', detalle: aviso });
+    }
+  }
+  const { error } = await sb.from('mensajes').update({ texto }).eq('negocio_id', negocioId).eq('wa_message_id', mensajeId);
+  if (error) console.error('[voz] no se guardó el texto', negocioId, error.message);
+  return texto;
+}
+
+/** El cliente acaba de autorizar: se pasan a texto las notas de voz que mandó antes, para que el agente responda lo que preguntó. */
+async function pasarPendientes(sb: SB, negocioId: string, contactoId: string, canal: Canal) {
+  const { data } = await sb.from('mensajes').select('wa_message_id, media_id').eq('contacto_id', contactoId).eq('tipo', 'audio').eq('texto', VOZ_SIN_AUTORIZAR)
+    .order('created_at', { ascending: false }).limit(5);
+  await Promise.all((data ?? []).map((x) => pasarATexto(sb, negocioId, x.wa_message_id!, async () => {
+    if (!x.media_id || !canal.descargar) throw new Error('El canal no guarda el audio');
+    return canal.descargar(x.media_id);
+  })));
 }
 
 async function ofrecerHorarios(sb: SB, negocio: Negocio, canal: Canal, contactoId: string, a: string, texto: string, desde: Date, servicio = '') {
