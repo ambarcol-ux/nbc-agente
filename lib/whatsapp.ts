@@ -1,5 +1,6 @@
 // WhatsApp Cloud API oficial de Meta.
 import crypto from 'node:crypto';
+import { cuerpoPlantilla, type NuevaPlantilla, type PlantillaMeta } from './plantillas.ts';
 
 export const GRAPH = () => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v26.0'}`;
 
@@ -12,7 +13,7 @@ async function graph(path: string, token: string, body?: unknown, method = 'POST
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Meta ${r.status}: ${JSON.stringify(j?.error ?? j)}`);
+  if (!r.ok) throw Object.assign(new Error(`Meta ${r.status}: ${JSON.stringify(j?.error ?? j)}`), { meta: j?.error });
   return j;
 }
 
@@ -123,4 +124,22 @@ export async function enviarLista(c: Canal, a: string, texto: string, boton: str
     interactive: { type: 'list', body: { text: texto }, action: { button: boton.slice(0, 20), sections: [{ title: 'Opciones', rows: filas.slice(0, 10).map((f) => ({ id: f.id, title: f.titulo.slice(0, 24) })) }] } },
   });
   return j.messages?.[0]?.id as string | undefined;
+}
+
+/** Crea una plantilla en la cuenta de WhatsApp de la empresa. Meta la deja en revisión. */
+export async function crearPlantilla(wabaId: string, token: string, p: NuevaPlantilla) {
+  return await graph(`${wabaId}/message_templates`, token, cuerpoPlantilla(p)) as { id: string; status: string; category: string };
+}
+
+/** Plantillas de la cuenta con su estado actual en Meta. */
+export async function listarPlantillas(wabaId: string, token: string) {
+  const todas: PlantillaMeta[] = [];
+  let despues = '';
+  for (let i = 0; i < 10; i++) {
+    const j = await graph(`${wabaId}/message_templates?fields=id,name,language,status,category,components&limit=100${despues}`, token, undefined, 'GET') as { data?: PlantillaMeta[]; paging?: { next?: string; cursors?: { after?: string } } };
+    todas.push(...(j.data ?? []));
+    if (!j.paging?.next || !j.paging.cursors?.after) break;
+    despues = `&after=${encodeURIComponent(j.paging.cursors.after)}`;
+  }
+  return todas;
 }
