@@ -24,6 +24,7 @@ export async function POST(req: Request) {
     await sb.from('alertas').insert({ negocio_id: b.data.negocio_id, tipo: 'cliente_nuevo', detalle: `WhatsApp conectado: ${r.numero} (${r.nombre})` });
     return json({ ok: true, numero: r.numero });
   } catch (e) {
+    console.error('[conectar whatsapp]', b.data.negocio_id, (e as Error).message);
     return json({ error: (e as Error).message }, 502);
   }
 }
