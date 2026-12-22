@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import Icono from './Icono';
 
 /** Barra superior del panel: título, buscador, avisos y la persona que entró. */
@@ -14,7 +15,7 @@ export default function BarraSuperior({ titulo, subtitulo, extra, iniciales }: {
         </label>
         {extra}
         <span className="grid h-9 w-9 place-items-center rounded-full border border-borde text-suave"><Icono n="campana" className="h-[18px] w-[18px]" /></span>
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-primario text-xs font-semibold text-white">{iniciales}</span>
+        <Link href="/cuenta" title="Cambiar contraseña" aria-label="Cambiar contraseña" className="grid h-9 w-9 place-items-center rounded-full bg-primario text-xs font-semibold text-white">{iniciales}</Link>
         <form action="/salir" method="post"><button title="Salir" className="grid h-9 w-9 place-items-center rounded-full text-suave hover:bg-fondo"><Icono n="salir" className="h-[18px] w-[18px]" /></button></form>
       </div>
     </header>

@@ -236,6 +236,11 @@ function datos(): Record<string, Fila[]> {
   t.intentos_marcacion = [{ id: uid(), negocio_id: N1, sede_id: S2, empleado_id: E2, motivo: 'ubicacion', detalle: 'Estás a 640 m de la sede; debes estar a menos de 80 m', distancia_m: 640, created_at: hace(26 * 60 + 5) },
     { id: uid(), negocio_id: N1, sede_id: S1, empleado_id: E1, motivo: 'pin', detalle: 'PIN incorrecto', distancia_m: null, created_at: hace(3 * 1440) }];
 
+  // ===== Recordatorios de pago (La Fogata) =====
+  t.negocio_modulos.push({ negocio_id: N1, modulo: 'cobranza', activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(20 * 1440) });
+  t.pagos_pendientes = ([['6', 'Saldo del evento para 30 personas', 1200000, 2], ['7', 'Pedido de almuerzos de la semana', 180000, -9], ['1', 'Reserva del sábado', 90000, 12]] as [string, string, number, number][])
+    .map(([c, concepto, valor, d]) => ({ id: uid(), negocio_id: N1, contacto_id: `d2000000-0000-4000-8000-${c.padStart(12, '0')}`, concepto, valor, vence: dia(d), estado: 'pendiente', autorizado_at: hace(10 * 1440), aviso_previo_at: d < 0 ? hace(12 * 1440) : null, aviso_vencido_at: d < 0 ? hace(8 * 1440) : null, avisos_vencido: d < 0 ? 1 : 0, pagado_at: null, user_id: DUENO, created_at: hace(15 * 1440) }));
+
   // ===== Lotes y comisiones (Altos del Llano) =====
   const N4 = 'd1000000-0000-4000-8000-000000000004', S5 = 'd6000000-0000-4000-8000-000000000005', PL = 'da000000-0000-4000-8000-000000000001';
   t.negocios.push({ ...base, id: N4, nombre: 'Altos del Llano Lotes', sector: 'servicios', plan: 'crece', estado: 'activo', agente_nombre: 'Mariana', agente_activo: true, wa_numero: '+57 312 555 0404', phone_number_id: 'demo4', google_refresh_token: null, pasarela: null, created_at: hace(80 * 1440) });
@@ -360,9 +365,12 @@ export function clienteDemo(rol: 'cliente' | 'admin' = 'cliente'): any {
       signOut: async () => ({ error: null }),
       exchangeCodeForSession: async () => ({ data: {}, error: null }),
       signInWithOtp: async () => ({ data: {}, error: null }),
+      signInWithPassword: async () => ({ data: {}, error: null }),
+      updateUser: async () => ({ data: {}, error: null }),
       admin: {
         getUserById: async (id: string) => ({ data: { user: { id, email: USUARIOS[id] ?? 'equipo@demo.co' } }, error: null }),
         listUsers: async () => ({ data: { users: Object.entries(USUARIOS).map(([id, email]) => ({ id, email })) }, error: null }),
+        createUser: async ({ email }: { email: string }) => { const id = uid(); USUARIOS[id] = email; return { data: { user: { id, email } }, error: null }; },
         inviteUserByEmail: async (email: string) => { const id = uid(); USUARIOS[id] = email; return { data: { user: { id, email } }, error: null }; },
       },
     },

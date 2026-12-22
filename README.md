@@ -49,6 +49,7 @@ Cómo funciona por dentro:
 | Asistente del jefe (viene con Lotes) | Chat que contesta en sus palabras qué se ha vendido, quién no ha pagado, qué lotes quedan, cuánto entró y cuánto se les debe a los vendedores. Solo consulta: los cálculos los hace el código y los datos salen con los permisos de quien pregunta. Usa el modelo de `AGENTE_MODELO` (se cambia con `ASISTENTE_MODELO`) y su costo queda en el consumo del negocio | `app/panel/[id]/asistente`, `lib/asistente-jefe.ts`, `lib/asistente-consultas.ts` |
 | Asistencia y horas extra | QR por sede (`/marcar/[codigo]`) con documento, PIN y ubicación (radio de la sede), horarios semanales y turnos partidos o nocturnos, cambios puntuales, llegadas tarde, ausencias, jornadas por revisar y correcciones con motivo, horas extra detectadas con aprobación total o parcial, recargos nocturnos y dominicales con las fechas de la Ley 2466, reporte en CSV y paso a la nómina de Personas | `app/panel/[id]/asistencia`, `app/marcar/[codigo]`, `app/api/marcar`, `lib/asistencia.ts`, `lib/marcacion.ts`, `lib/festivos.ts` |
 | Remarketing | Seguimiento a 24 h, 3 y 7 días y campañas por etapa | `app/panel/[id]/campanas`, `app/api/cron/seguimiento` |
+| Recordatorios de pago | Lista de pagos pendientes y avisos por WhatsApp antes de vencer y ya vencidos (plantilla de Meta con 5 variables: nombre, valor, concepto, fecha y cómo pagar), con enlace de pago si está ese módulo. Respeta el horario de la Ley 2300 de 2023 | `app/panel/[id]/cobranza`, `lib/cobranza.ts`, `app/api/cron/cobranza` |
 | Origen por anuncio y pauta | De qué anuncio llegó cada cliente y lectura de Meta Ads | `app/panel/[id]/pauta`, `lib/pauta.ts` |
 | Enlace de pago | Wompi, Bold o Mercado Pago dentro del chat | `lib/cobros.ts` |
 | Alertas de cliente caliente | Aviso al vendedor por WhatsApp | `lib/procesar.ts` |
@@ -82,6 +83,7 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 
 ## Supuestos para revisar con NBC
 
+- Recordatorios de pago todavía no tiene precio de catálogo, así que no sale en la página pública (`aMedida`). Se activa en `/admin/modulos`; sin valor, no se cobra. Costo técnico supuesto: $11.000.
 - Lotes y comisiones es un desarrollo a la medida (`aMedida` en `lib/modulos.ts`): no sale en la página pública ni en el catálogo de otros negocios. Se activa en `/admin/modulos`, donde se escribe el valor acordado; sin valor, no se cobra. Costo técnico supuesto: $20.000 (`COSTO_MODULO`).
 - Lotes: la promesa base la debe revisar el abogado de cada negocio (linderos, fecha y notaría de la escritura, incumplimiento). El interés de las cuotas y la retención a las comisiones los define el negocio con su contador; por defecto van en 0.
 - Lotes: si una venta se anula, el vendedor conserva lo ya liquidado y no gana nada más. La devolución al cliente se registra a mano en Caja.

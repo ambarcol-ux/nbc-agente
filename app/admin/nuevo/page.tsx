@@ -14,6 +14,7 @@ export default function Nuevo() {
       <fieldset><legend className="etiqueta">Módulos aparte (Crece ya trae inventario y agenda)</legend>
         <div className="mt-1 grid grid-cols-2 gap-1 text-sm">{LISTA_MODULOS.map((m) => <label key={m} className="flex gap-1.5"><input type="checkbox" name="modulos" value={m} />{MODULOS[m].nombre}</label>)}</div></fieldset>
       <label className="block"><span className="etiqueta">Correo del dueño</span><input name="correo" type="email" className="campo mt-1" /></label>
+      <label className="block"><span className="etiqueta">Contraseña inicial (opcional, mínimo 10 caracteres)</span><input name="clave" minLength={10} autoComplete="off" className="campo mt-1" /><span className="text-xs text-suave">Si la escribes, no se envía correo: tú le entregas el usuario y la contraseña. Si la dejas vacía, le llega un enlace.</span></label>
       <button className="boton boton-primario">Crear y enviar acceso</button>
     </form>
   );
