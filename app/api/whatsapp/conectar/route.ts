@@ -11,11 +11,16 @@ export async function POST(req: Request) {
   if (!b.success) return json({ error: 'Datos incompletos' }, 400);
   if (!(await permiso(b.data.negocio_id))) return json({ error: 'Sin permiso' }, 403);
   try {
-    const r = await completarRegistro(b.data.code, b.data.waba_id, b.data.phone_number_id, b.data.coexistencia);
     const sb = admin();
-    await sb.from('negocios').update({
+    const r = await completarRegistro(b.data.code, b.data.waba_id, b.data.phone_number_id, b.data.coexistencia, async (numero) => {
+      const { data, error } = await sb.from('negocios').select('id').eq('phone_number_id', numero).neq('id', b.data.negocio_id).limit(1);
+      if (error) throw new Error('No se pudo comprobar el número. Intenta de nuevo.');
+      return !data.length;
+    });
+    const { error } = await sb.from('negocios').update({
       waba_id: b.data.waba_id, phone_number_id: r.phoneNumberId, wa_token: r.token, wa_numero: r.numero, coexistencia: b.data.coexistencia,
     }).eq('id', b.data.negocio_id);
+    if (error) throw new Error(`Meta conectó el número, pero no se pudo guardar: ${error.message}`);
     await sb.from('alertas').insert({ negocio_id: b.data.negocio_id, tipo: 'cliente_nuevo', detalle: `WhatsApp conectado: ${r.numero} (${r.nombre})` });
     return json({ ok: true, numero: r.numero });
   } catch (e) {
