@@ -73,20 +73,28 @@ export function firmaValida(cuerpo: string, firma: string | null) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** Con coexistencia Meta no devuelve el id del número: se toma el de la cuenta, si solo hay uno. */
+async function unicoNumero(wabaId: string, token: string) {
+  const { data } = await graph(`${wabaId}/phone_numbers?fields=id`, token, undefined, 'GET') as { data?: { id: string }[] };
+  if (data?.length !== 1) throw new Error(data?.length ? 'La cuenta de WhatsApp tiene varios números. Escríbenos a soporte para elegir cuál conectar.' : 'La cuenta de WhatsApp no tiene números.');
+  return data[0].id;
+}
+
 /** Registro integrado (Embedded Signup): cambia el código por el token del negocio y deja el número listo. */
-export async function completarRegistro(code: string, wabaId: string, phoneNumberId: string, coexistencia: boolean) {
+export async function completarRegistro(code: string, wabaId: string, idNumero: string | undefined, coexistencia: boolean) {
   const q = new URLSearchParams({ client_id: process.env.NEXT_PUBLIC_META_APP_ID!, client_secret: process.env.META_APP_SECRET!, code });
   const r = await fetch(`${GRAPH()}/oauth/access_token?${q}`);
   const tok = await r.json();
   if (!r.ok || !tok.access_token) throw new Error(`No se pudo obtener el token: ${JSON.stringify(tok?.error ?? tok)}`);
   const token = tok.access_token as string;
+  const phoneNumberId = idNumero ?? await unicoNumero(wabaId, token);
   await graph(`${wabaId}/subscribed_apps`, token);
   // Con coexistencia el número sigue en la app de WhatsApp Business y no se registra con PIN.
   if (!coexistencia) {
     await graph(`${phoneNumberId}/register`, token, { messaging_product: 'whatsapp', pin: process.env.META_REGISTRO_PIN || '000000' });
   }
   const tel = await graph(`${phoneNumberId}?fields=display_phone_number,verified_name`, token, undefined, 'GET');
-  return { token, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
+  return { token, phoneNumberId, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
 }
 
 /** Lista desplegable (hasta 10 opciones), para horarios. */
