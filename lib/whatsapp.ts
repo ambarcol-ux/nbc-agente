@@ -107,6 +107,15 @@ export async function completarRegistro(code: string, wabaId: string, idNumero: 
   return { token, phoneNumberId, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
 }
 
+/** Número de prueba de Meta (panel API Setup): ya viene registrado y con su propio token temporal. */
+export async function conectarPrueba(wabaId: string, phoneNumberId: string, token: string) {
+  const { data } = await graph(`${wabaId}/phone_numbers?fields=id,display_phone_number`, token, undefined, 'GET') as { data?: { id: string; display_phone_number: string }[] };
+  const tel = data?.find((n) => n.id === phoneNumberId);
+  if (!tel) throw new Error('Ese número no pertenece a esa cuenta de WhatsApp. Revisa los dos identificadores.');
+  await graph(`${wabaId}/subscribed_apps`, token);
+  return tel.display_phone_number;
+}
+
 /** Lista desplegable (hasta 10 opciones), para horarios. */
 export async function enviarLista(c: Canal, a: string, texto: string, boton: string, filas: { id: string; titulo: string }[]) {
   const j = await graph(`${c.phoneNumberId}/messages`, c.token, {
