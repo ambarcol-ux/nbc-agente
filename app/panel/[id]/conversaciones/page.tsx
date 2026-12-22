@@ -13,7 +13,7 @@ const ETAPAS = ['nuevo', 'conversando', 'interesado', 'negociando', 'ganado', 'p
 const CANAL: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger' };
 const AVATAR = ['bg-indigo-100 text-indigo-700', 'bg-sky-100 text-sky-700', 'bg-emerald-100 text-emerald-700', 'bg-amber-100 text-amber-700', 'bg-rose-100 text-rose-700', 'bg-violet-100 text-violet-700'];
 
-const nombreDe = (k: { nombre: string | null; wa_id: string }) => k.nombre ?? '+' + k.wa_id;
+const nombreDe = (k: { nombre: string | null; wa_id: string; canal: string | null }) => k.nombre ?? ((k.canal ?? 'whatsapp') === 'whatsapp' ? '+' + k.wa_id : `Cliente de ${CANAL[k.canal!]}`);
 const iniciales = (s: string) => s.replace('+', '').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const colorAvatar = (id: string) => AVATAR[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
 const hora = (f: string) => {
@@ -93,7 +93,7 @@ export default async function Conversaciones({ params, searchParams }: { params:
                 <Avatar id={sel.id} nombre={nombreDe(sel)} grande />
                 <div className="mr-auto min-w-0">
                   <p className="truncate font-serif text-xl">{nombreDe(sel)}</p>
-                  <p className="text-sm text-suave">+{sel.wa_id} · {CANAL[sel.canal ?? 'whatsapp'] ?? 'WhatsApp'}</p>
+                  <p className="text-sm text-suave">{(sel.canal ?? 'whatsapp') === 'whatsapp' ? `+${sel.wa_id} · WhatsApp` : CANAL[sel.canal]}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {sel.en_humano
@@ -115,7 +115,7 @@ export default async function Conversaciones({ params, searchParams }: { params:
             {v === 'datos' ? (
               <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm">
                 <dl className="grid gap-3 sm:grid-cols-2">
-                  <Fila n="WhatsApp" v={'+' + sel.wa_id} />
+                  {(sel.canal ?? 'whatsapp') === 'whatsapp' ? <Fila n="WhatsApp" v={'+' + sel.wa_id} /> : <Fila n="Canal" v={CANAL[sel.canal]} />}
                   <Fila n="Cliente desde" v={new Date(sel.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })} />
                   <Fila n="Autorizó sus datos (Ley 1581)" v={sel.consentimiento_at ? new Date(sel.consentimiento_at).toLocaleDateString('es-CO') : 'Todavía no'} />
                   <Fila n="Atiende" v={sel.en_humano ? `Una persona${sel.motivo_humano ? ` · ${sel.motivo_humano}` : ''}` : 'El agente'} />
@@ -128,7 +128,7 @@ export default async function Conversaciones({ params, searchParams }: { params:
                 <div className="flex-1 space-y-2 overflow-y-auto bg-fondo/60 p-5 text-sm">
                   {msgs?.map((m, i) => (
                     <div key={i} className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${m.direccion === 'entrante' ? 'rounded-tl-sm bg-tarjeta shadow-sm' : 'ml-auto rounded-tr-sm bg-primario text-white'}`}>
-                      {m.tipo === 'audio' && <span className="mr-1">🎤</span>}{m.texto}
+                      {m.tipo === 'audio' && <span className="mr-1">🎤</span>}{m.texto?.replace(/^\[aviso_\w+\] /, '')}
                       <span className={`mt-1 block text-right text-[10px] ${m.direccion === 'entrante' ? 'text-suave' : 'text-white/70'}`}>{m.autor === 'agente' ? 'Agente' : m.autor === 'humano' ? 'Tu equipo' : m.autor === 'cliente' ? '' : m.autor} {hora(m.created_at)}</span>
                     </div>
                   ))}

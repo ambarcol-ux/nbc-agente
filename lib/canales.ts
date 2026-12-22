@@ -31,6 +31,16 @@ export function canalWhatsapp(phoneNumberId: string, token: string): Canal {
   };
 }
 
+/** Nombre de quien escribe por Instagram o Messenger. Si Meta no lo entrega, el chat sigue sin nombre. */
+export async function nombrePerfil(tipo: TipoCanal, id: string, pageToken: string): Promise<string | undefined> {
+  try {
+    const r = await fetch(`${wa.GRAPH()}/${id}?fields=${tipo === 'instagram' ? 'name,username' : 'first_name,last_name'}`, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return undefined;
+    const j = await r.json() as { name?: string; username?: string; first_name?: string; last_name?: string };
+    return j.name || (j.username ? `@${j.username}` : '') || [j.first_name, j.last_name].filter(Boolean).join(' ') || undefined;
+  } catch { return undefined; }
+}
+
 export function canalMeta(tipo: 'instagram' | 'messenger', pageToken: string): Canal {
   if (DEMO) return simulado(tipo);
   const enviar = async (a: string, message: object) => {

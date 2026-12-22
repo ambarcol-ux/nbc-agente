@@ -2,7 +2,7 @@
 // CRM, autorización de datos (Ley 1581), voz, agente, agenda, enlace de pago y alertas.
 import { admin } from './supabase';
 import * as wa from './whatsapp';
-import { canalMeta, canalWhatsapp, type Canal, type TipoCanal } from './canales';
+import { canalMeta, canalWhatsapp, nombrePerfil, type Canal, type TipoCanal } from './canales';
 import { vozATexto, textoAVoz } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
@@ -20,6 +20,7 @@ export type Entrante = {
   canal: TipoCanal; de: string; id: string; tipo: 'texto' | 'audio' | 'imagen' | 'documento';
   texto: string; boton?: string; perfil?: string; mediaId?: string;
   referral?: { anuncio_id?: string; titulo?: string; ctwa_clid?: string };
+  buscarPerfil?: () => Promise<string | undefined>; // Instagram y Messenger no mandan el nombre con el mensaje
   audio?: () => Promise<{ datos: ArrayBuffer; mime: string }>;
 };
 
@@ -71,7 +72,7 @@ export async function procesarCambio(valor: { metadata?: { phone_number_id: stri
 // ---------- Instagram y Messenger (Messenger Platform) ----------
 type EventoMeta = {
   sender: { id: string }; recipient: { id: string }; timestamp: number;
-  message?: { mid: string; text?: string; is_echo?: boolean; quick_reply?: { payload: string }; attachments?: { type: string; payload?: { url?: string } }[] };
+  message?: { mid: string; text?: string; is_echo?: boolean; is_deleted?: boolean; quick_reply?: { payload: string }; attachments?: { type: string; payload?: { url?: string } }[] };
   postback?: { mid?: string; title: string; payload: string };
   referral?: { ad_id?: string; ads_context_data?: { ad_title?: string } };
 };
@@ -87,11 +88,18 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
     const msg = ev.message;
     if (msg?.is_echo || ev.sender.id === entrada.id) continue;
     if (!msg && !ev.postback) continue;
+    // El cliente anuló el envío: Meta exige borrar también la copia del panel
+    if (msg?.is_deleted) {
+      const { error } = await sb.from('mensajes').update({ texto: '(el cliente eliminó este mensaje)', media_id: null }).eq('negocio_id', negocio.id).eq('wa_message_id', msg.mid);
+      if (error) console.error('[meta] no se borró un mensaje anulado', negocio.id, error.message);
+      continue;
+    }
     const adj = msg?.attachments?.[0];
     const ref = ev.referral ?? (msg as { referral?: EventoMeta['referral'] } | undefined)?.referral;
     const e: Entrante = {
       canal: tipo, de: ev.sender.id, id: msg?.mid ?? ev.postback?.mid ?? `${ev.sender.id}-${ev.timestamp}`,
       tipo: adj?.type === 'audio' ? 'audio' : adj?.type === 'image' ? 'imagen' : adj?.type === 'file' ? 'documento' : 'texto',
+      buscarPerfil: () => nombrePerfil(tipo, ev.sender.id, negocio.page_token!),
       texto: msg?.text ?? ev.postback?.title ?? '', boton: msg?.quick_reply?.payload ?? ev.postback?.payload,
       referral: ref?.ad_id ? { anuncio_id: ref.ad_id, titulo: ref.ads_context_data?.ad_title } : undefined,
       audio: adj?.type === 'audio' && adj.payload?.url ? async () => {
@@ -110,8 +118,9 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   let { data: contacto } = await sb.from('contactos').select('*').eq('negocio_id', negocio.id).eq('canal', m.canal).eq('wa_id', m.de).maybeSingle();
   const nuevo = !contacto;
   if (!contacto) {
+    const perfil = m.perfil ?? await m.buscarPerfil?.();
     const { data } = await sb.from('contactos').insert({
-      negocio_id: negocio.id, canal: m.canal, wa_id: m.de, nombre: m.perfil ?? null,
+      negocio_id: negocio.id, canal: m.canal, wa_id: m.de, nombre: perfil ?? null,
       origen: m.referral ? 'anuncio' : 'organico', anuncio_id: m.referral?.anuncio_id ?? null, anuncio_titulo: m.referral?.titulo ?? null, ctwa_clid: m.referral?.ctwa_clid ?? null,
     }).select('*').single();
     contacto = data;
@@ -362,6 +371,20 @@ export async function registrarVenta(sb: SB, negocioId: string, contactoId: stri
 async function enviar(sb: SB, canal: Canal, negocioId: string, contactoId: string, a: string, texto: string, autor: string) {
   const id = await canal.texto(a, texto);
   await sb.from('mensajes').insert({ negocio_id: negocioId, contacto_id: contactoId, direccion: 'saliente', autor, texto, wa_message_id: id ?? null });
+}
+
+/** Guarda en el CRM el mensaje privado que se le envió a quien comentó en Instagram. */
+export async function guardarPrivado(sb: SB, negocioId: string, igsid: string, usuarioIg: string | undefined, texto: string, mensajeId?: string) {
+  const buscar = () => sb.from('contactos').select('id').eq('negocio_id', negocioId).eq('canal', 'instagram').eq('wa_id', igsid).maybeSingle();
+  let { data: c } = await buscar();
+  if (!c) {
+    const nuevo = await sb.from('contactos').insert({ negocio_id: negocioId, canal: 'instagram', wa_id: igsid, nombre: usuarioIg ? `@${usuarioIg}` : null, origen: 'organico', ultimo_mensaje_at: new Date().toISOString() }).select('id').single();
+    c = nuevo.data ?? (await buscar()).data; // si contestó al mismo tiempo, el webhook ya lo creó
+    if (nuevo.data) await sb.from('consumo').insert({ negocio_id: negocioId, tipo: 'conversacion', cantidad: 1 });
+  }
+  if (!c) throw new Error('No se pudo crear el contacto');
+  const { error } = await sb.from('mensajes').insert({ negocio_id: negocioId, contacto_id: c.id, direccion: 'saliente', autor: 'humano', texto, wa_message_id: mensajeId ?? null });
+  if (error) throw new Error(error.message);
 }
 
 /** Canal para escribirle a un contacto ya guardado (lo usan el panel, el seguimiento y las campañas). */
