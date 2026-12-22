@@ -80,18 +80,28 @@ async function unicoNumero(wabaId: string, token: string) {
   return data[0].id;
 }
 
+/** PIN de verificación en dos pasos: distinto para cada número y siempre el mismo, para poder reconectarlo. */
+export function pinDe(phoneNumberId: string) {
+  const secreto = process.env.IA_CLAVES_SECRETO || process.env.META_APP_SECRET;
+  if (!secreto) throw new Error('Falta IA_CLAVES_SECRETO');
+  const h = crypto.createHmac('sha256', secreto).update(`pin-whatsapp:${phoneNumberId}`).digest();
+  return String(h.readUInt32BE(0) % 1_000_000).padStart(6, '0');
+}
+
 /** Registro integrado (Embedded Signup): cambia el código por el token del negocio y deja el número listo. */
-export async function completarRegistro(code: string, wabaId: string, idNumero: string | undefined, coexistencia: boolean) {
+export async function completarRegistro(code: string, wabaId: string, idNumero: string | undefined, coexistencia: boolean, libre: (phoneNumberId: string) => Promise<boolean>) {
   const q = new URLSearchParams({ client_id: process.env.NEXT_PUBLIC_META_APP_ID!, client_secret: process.env.META_APP_SECRET!, code });
   const r = await fetch(`${GRAPH()}/oauth/access_token?${q}`);
   const tok = await r.json();
   if (!r.ok || !tok.access_token) throw new Error(`No se pudo obtener el token: ${JSON.stringify(tok?.error ?? tok)}`);
   const token = tok.access_token as string;
   const phoneNumberId = idNumero ?? await unicoNumero(wabaId, token);
+  if (!(await libre(phoneNumberId))) throw new Error('Ese número ya está conectado a otra empresa de la plataforma.');
+  // Cada empresa tiene su cuenta de WhatsApp: hay que suscribir la app a cada una para recibir sus mensajes
   await graph(`${wabaId}/subscribed_apps`, token);
   // Con coexistencia el número sigue en la app de WhatsApp Business y no se registra con PIN.
   if (!coexistencia) {
-    await graph(`${phoneNumberId}/register`, token, { messaging_product: 'whatsapp', pin: process.env.META_REGISTRO_PIN || '000000' });
+    await graph(`${phoneNumberId}/register`, token, { messaging_product: 'whatsapp', pin: pinDe(phoneNumberId) });
   }
   const tel = await graph(`${phoneNumberId}?fields=display_phone_number,verified_name`, token, undefined, 'GET');
   return { token, phoneNumberId, numero: tel.display_phone_number as string, nombre: tel.verified_name as string };
