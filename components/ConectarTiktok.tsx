@@ -32,7 +32,7 @@ export default function ConectarTiktok({ negocioId, listo, cuenta, aviso }: { ne
           </form>
         : listo
           ? <a href={`/api/tiktok/conectar?n=${negocioId}`} className="boton boton-primario mt-4">Conectar TikTok</a>
-          : <button disabled className="boton boton-primario mt-4">Conectar TikTok</button>}
+          : <button disabled className="boton boton-primario mt-4 cursor-not-allowed opacity-50">Conectar TikTok</button>}
       {aviso && AVISO[aviso] && <p className="mt-3 text-sm text-primario-oscuro">{AVISO[aviso]}</p>}
     </section>
   );
