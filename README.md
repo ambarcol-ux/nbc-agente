@@ -23,6 +23,7 @@ Una plataforma multicliente en marca blanca: un agente de IA en WhatsApp entrena
 | Medición de consumo: conversaciones, tokens, costo en USD y voz | tabla `consumo`, `lib/consumo-ia.ts` |
 | Lectura de pauta de Meta, solo lectura (módulo Origen por anuncio y pauta) | `lib/pauta.ts` |
 | Instagram y Messenger con el mismo agente (en los dos planes): un solo webhook para WhatsApp, `page` e `instagram` | `lib/canales.ts`, `lib/procesar.ts`, `components/ConectarRedes.tsx`, `app/api/meta/conectar` |
+| TikTok con el mismo agente, apagado hasta que TikTok apruebe la app: botones, respuestas desde la app de TikTok que pausan la IA y claves cifradas que se renuevan solas | `lib/tiktok.ts`, `lib/tiktok-cuenta.ts`, `components/ConectarTiktok.tsx`, `app/api/tiktok` |
 | Comentarios de Instagram: verlos por publicación, responder, ocultar, borrar y enviar un mensaje privado a quien comentó. Se leen de Meta al abrir la página, no se guardan | `app/panel/[id]/comentarios`, `lib/instagram.ts`, `app/api/instagram/comentarios` |
 | Agenda de citas con Google Calendar o con la agenda interna: el agente ofrece solo horarios libres en botones y crea la cita | `lib/agenda.ts`, `app/api/google/*`, `app/panel/[id]/integraciones` |
 | Enlace de pago dentro del chat (Wompi, Bold o Mercado Pago, con las llaves del negocio). Al confirmarse el pago queda la venta y se avisa | `lib/pagos.ts`, `lib/cobros.ts`, `app/api/pagos/[pasarela]` |
@@ -100,6 +101,7 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 - Facturación electrónica: los puntos de Siigo (`/auth`, `/v1/invoices`, `/v1/credit-notes`, `/v1/vouchers`, `/v1/purchases`) y los ids de documento, impuesto y forma de pago se deben probar en el ambiente de pruebas de Siigo con un negocio real antes de salir.
 - La nómina es de referencia (salario mínimo 2027 $1.927.746, auxilio $294.254, jornada de 42 horas). No reemplaza la nómina electrónica ante la DIAN.
 - El seguimiento automático y el remarketing van solo por WhatsApp: Instagram y Messenger no permiten escribir pasadas 24 horas.
+- TikTok: el cliente escribe primero y hay 48 horas para responder (10 mensajes hasta que vuelva a escribir). No sirve con cuentas creadas en EE. UU. (piden otra revisión), el Espacio Económico Europeo, Suiza o el Reino Unido. Todavía no se guarda de qué anuncio de TikTok llegó el cliente (`im_referral_msg`).
 - Bold: el aviso de pago se cruza por el id del enlace. Conviene probarlo en el modo de pruebas de Bold antes de salir.
 - Para atender el soporte por WhatsApp con el mismo agente, se puede crear un "negocio" de NBC con su número de soporte y cargarle como conocimiento la guía del panel.
 
@@ -112,6 +114,7 @@ La auditoría, lo corregido y lo pendiente están en [SEGURIDAD.md](SEGURIDAD.md
 1. Crear un proyecto en Supabase y correr `supabase/migrations/*.sql` en orden (la 0004 trae los módulos y las sedes).
 2. Volver administrador de NBC al usuario del equipo. El comando está comentado al final de `0002_datos_iniciales.sql`.
 3. Crear la app de Meta como proveedor de tecnología, con la configuración de Embedded Signup y el webhook en `https://DOMINIO/api/whatsapp/webhook`, suscrito a `messages`. Para Instagram y Messenger, el mismo webhook suscrito a los objetos `page` e `instagram` (messages, messaging_postbacks, messaging_referrals), con los permisos de `components/ConectarRedes.tsx`. Los comentarios no usan webhook. Crear las plantillas de alerta, reporte y seguimiento.
+   - TikTok (opcional): correr `0012_tiktok.sql`, registrar `https://DOMINIO/api/tiktok/callback/` como *TikTok account holder redirect URL* y, cuando aprueben la Business Messaging API, poner `TIKTOK_APP_ID` y `TIKTOK_APP_SECRET` en Vercel. El webhook se registra solo al conectar la primera cuenta.
 4. Crear el cliente OAuth de Google (Calendar API) con la dirección `https://DOMINIO/api/google/callback`.
 5. Copiar `.env.example` a las variables de Vercel y publicar. Para Siigo hace falta el `SIIGO_PARTNER_ID` que da Siigo al registrarse como integrador; cada negocio pone su usuario y llave en su panel.
 6. Para los recordatorios de citas: aprobar en Meta una plantilla con 3 variables (nombre, fecha y enlace de llegada) y poner su nombre en `negocios.plantilla_recordatorio`. La tarea corre cada hora.
