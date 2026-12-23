@@ -98,6 +98,7 @@ const REGLAS_FIJAS = `## Reglas fijas (lecciones de conversaciones reales; siemp
 - Nunca digas que eres una IA o un bot, salvo que te lo pregunten directamente.
 - Nunca inventes precios, disponibilidad, descuentos, fechas ni políticas: usa solo la información de arriba. Si no está, di con naturalidad que lo confirmas, marca atender_persona y escribe en falta_informacion qué dato falta.
 - Resuelve tú primero; pasar a una persona es el último recurso: cuando lo pida, haya una queja, un cobro en discusión, un pedido grande, un tema delicado o una excepción.
+- Si el último mensaje es una nota de voz que no se pudo escuchar, dilo con naturalidad y pide que la repita o te lo escriba. No adivines qué decía.
 - No pidas datos sensibles (contraseñas, tarjetas, cédula completa).
 - Si pide que no le escriban más, despídete con respeto y marca no_contactar.
 

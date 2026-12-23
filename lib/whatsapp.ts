@@ -6,7 +6,7 @@ export const GRAPH = () => `https://graph.facebook.com/${process.env.META_GRAPH_
 
 export type Canal = { phoneNumberId: string; token: string };
 
-async function graph(path: string, token: string, body?: unknown, method = 'POST') {
+export async function graph(path: string, token: string, body?: unknown, method = 'POST') {
   const r = await fetch(`${GRAPH()}/${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },

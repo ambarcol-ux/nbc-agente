@@ -1,9 +1,11 @@
-// Procesa cada mensaje que llega por WhatsApp, Instagram o Messenger:
+// Procesa cada mensaje que llega por WhatsApp, Instagram, Messenger o TikTok:
 // CRM, autorización de datos (Ley 1581), voz, agente, agenda, enlace de pago y alertas.
 import { admin } from './supabase';
 import * as wa from './whatsapp';
-import { canalMeta, canalWhatsapp, type Canal, type TipoCanal } from './canales';
-import { vozATexto, textoAVoz } from './voz';
+import { canalMeta, canalTiktok, canalWhatsapp, nombrePerfil, type Canal, type TipoCanal } from './canales';
+import { leerAviso, type Aviso } from './tiktok';
+import { cuentaTiktok } from './tiktok-cuenta';
+import { ErrorVoz, hayRespuestaConVoz, textoAVoz, vozATexto, VOZ_FALLIDA, VOZ_SIN_AUTORIZAR } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
 import { costoUsd } from './consumo-ia';
@@ -20,6 +22,7 @@ export type Entrante = {
   canal: TipoCanal; de: string; id: string; tipo: 'texto' | 'audio' | 'imagen' | 'documento';
   texto: string; boton?: string; perfil?: string; mediaId?: string;
   referral?: { anuncio_id?: string; titulo?: string; ctwa_clid?: string };
+  buscarPerfil?: () => Promise<string | undefined>; // Instagram y Messenger no mandan el nombre con el mensaje
   audio?: () => Promise<{ datos: ArrayBuffer; mime: string }>;
 };
 
@@ -71,7 +74,7 @@ export async function procesarCambio(valor: { metadata?: { phone_number_id: stri
 // ---------- Instagram y Messenger (Messenger Platform) ----------
 type EventoMeta = {
   sender: { id: string }; recipient: { id: string }; timestamp: number;
-  message?: { mid: string; text?: string; is_echo?: boolean; quick_reply?: { payload: string }; attachments?: { type: string; payload?: { url?: string } }[] };
+  message?: { mid: string; text?: string; is_echo?: boolean; is_deleted?: boolean; quick_reply?: { payload: string }; attachments?: { type: string; payload?: { url?: string } }[] };
   postback?: { mid?: string; title: string; payload: string };
   referral?: { ad_id?: string; ads_context_data?: { ad_title?: string } };
 };
@@ -87,11 +90,18 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
     const msg = ev.message;
     if (msg?.is_echo || ev.sender.id === entrada.id) continue;
     if (!msg && !ev.postback) continue;
+    // El cliente anuló el envío: Meta exige borrar también la copia del panel
+    if (msg?.is_deleted) {
+      const { error } = await sb.from('mensajes').update({ texto: '(el cliente eliminó este mensaje)', media_id: null }).eq('negocio_id', negocio.id).eq('wa_message_id', msg.mid);
+      if (error) console.error('[meta] no se borró un mensaje anulado', negocio.id, error.message);
+      continue;
+    }
     const adj = msg?.attachments?.[0];
     const ref = ev.referral ?? (msg as { referral?: EventoMeta['referral'] } | undefined)?.referral;
     const e: Entrante = {
       canal: tipo, de: ev.sender.id, id: msg?.mid ?? ev.postback?.mid ?? `${ev.sender.id}-${ev.timestamp}`,
       tipo: adj?.type === 'audio' ? 'audio' : adj?.type === 'image' ? 'imagen' : adj?.type === 'file' ? 'documento' : 'texto',
+      buscarPerfil: () => nombrePerfil(tipo, ev.sender.id, negocio.page_token!),
       texto: msg?.text ?? ev.postback?.title ?? '', boton: msg?.quick_reply?.payload ?? ev.postback?.payload,
       referral: ref?.ad_id ? { anuncio_id: ref.ad_id, titulo: ref.ads_context_data?.ad_title } : undefined,
       audio: adj?.type === 'audio' && adj.payload?.url ? async () => {
@@ -104,14 +114,43 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
   }
 }
 
+// ---------- TikTok (Business Messaging API) ----------
+export async function procesarTiktok(aviso: Aviso) {
+  const m = leerAviso(aviso);
+  if (!m) return;
+  const sb = admin();
+  const { data: cuenta } = await sb.from('tiktok_cuentas').select('negocio_id').eq('business_id', m.businessId).maybeSingle();
+  if (!cuenta) { console.warn('[tiktok] mensaje de una cuenta sin empresa conectada'); return; }
+  const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('id', cuenta.negocio_id).maybeSingle<Negocio>();
+  if (!negocio) return;
+  // Alguien del negocio contestó desde la app de TikTok: queda en el chat y la IA se pausa, como al escribir desde el panel
+  if (m.propio) {
+    const { data: c } = await sb.from('contactos').select('id').eq('negocio_id', negocio.id).eq('canal', 'tiktok').eq('wa_id', m.conversacion).maybeSingle();
+    if (!c) return;
+    const { error } = await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: c.id, direccion: 'saliente', autor: 'humano', tipo: m.tipo, texto: m.texto, wa_message_id: m.id });
+    if (!error) await sb.from('contactos').update({ en_humano: true, motivo_humano: 'Le contestaron desde la app de TikTok', ia_pausada_at: new Date().toISOString(), ia_sugerencia: null }).eq('id', c.id);
+    return;
+  }
+  // Sin acceso el mensaje igual queda en el chat: solo falla la respuesta
+  let acceso = '';
+  try { acceso = (await cuentaTiktok(sb, negocio.id))?.acceso ?? ''; }
+  catch (e) {
+    console.error('[tiktok] sin acceso', negocio.id, (e as Error).message);
+    const { count } = await sb.from('alertas').select('id', { count: 'exact', head: true }).eq('negocio_id', negocio.id).eq('tipo', 'tiktok_desconectado').eq('atendida', false);
+    if (!count) await alertar(sb, negocio, 'tiktok_desconectado', 'TikTok dejó de dar acceso a tu cuenta y los mensajes no se están respondiendo. Vuelve a conectarla en Integraciones.');
+  }
+  await procesarEntrante(sb, negocio, canalTiktok(m.businessId, acceso), { canal: 'tiktok', de: m.conversacion, id: m.id, tipo: m.tipo, texto: m.texto, boton: m.boton, perfil: m.perfil, mediaId: m.mediaId });
+}
+
 // ---------- Flujo común ----------
 async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entrante) {
   // 1. Contacto en el CRM (con el anuncio que lo trajo, si viene de uno)
   let { data: contacto } = await sb.from('contactos').select('*').eq('negocio_id', negocio.id).eq('canal', m.canal).eq('wa_id', m.de).maybeSingle();
   const nuevo = !contacto;
   if (!contacto) {
+    const perfil = m.perfil ?? await m.buscarPerfil?.();
     const { data } = await sb.from('contactos').insert({
-      negocio_id: negocio.id, canal: m.canal, wa_id: m.de, nombre: m.perfil ?? null,
+      negocio_id: negocio.id, canal: m.canal, wa_id: m.de, nombre: perfil ?? null,
       origen: m.referral ? 'anuncio' : 'organico', anuncio_id: m.referral?.anuncio_id ?? null, anuncio_titulo: m.referral?.titulo ?? null, ctwa_clid: m.referral?.ctwa_clid ?? null,
     }).select('*').single();
     contacto = data;
@@ -119,23 +158,16 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   }
   if (!contacto) return;
 
-  // 2. Las notas de voz se transcriben
-  let texto = m.texto;
-  if (m.tipo === 'audio' && m.audio) {
-    try {
-      const { datos, mime } = await m.audio();
-      const t = await vozATexto(datos, mime);
-      texto = t.texto;
-      await sb.from('consumo').insert({ negocio_id: negocio.id, tipo: 'voz_stt_seg', cantidad: t.segundos });
-    } catch (e) { console.error('[voz]', e); texto = '(nota de voz que no se pudo escuchar)'; }
-  }
-
+  // 2. El mensaje queda en el chat. Las notas de voz se pasan a texto después, y solo si el cliente ya autorizó sus datos:
+  // el audio sale a un tercero (Groq), y así un reintento de Meta tampoco lo cobra dos veces
+  let texto = m.tipo === 'audio' && m.audio ? (contacto.consentimiento_at ? VOZ_FALLIDA : VOZ_SIN_AUTORIZAR) : m.texto;
   const { error: dup } = await sb.from('mensajes').insert({
     negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'entrante', autor: 'cliente', tipo: m.tipo, texto, media_id: m.mediaId ?? null, wa_message_id: m.id,
   });
   if (dup) return; // Meta reintenta el webhook: ya lo procesamos
   await sb.from('contactos').update({ ultimo_mensaje_at: new Date().toISOString(), ...(contacto.etapa === 'nuevo' ? { etapa: 'conversando' } : {}) }).eq('id', contacto.id);
   await canal.leido?.(m.id).catch(() => {});
+  if (contacto.consentimiento_at && m.tipo === 'audio' && m.audio) texto = await pasarATexto(sb, negocio.id, m.id, m.audio);
 
   const decir = (t: string, autor = 'agente') => enviar(sb, canal, negocio.id, contacto!.id, m.de, t, autor);
 
@@ -151,10 +183,13 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
         return;
       }
       await sb.from('contactos').update({ consentimiento_at: new Date().toISOString() }).eq('id', contacto.id);
-      // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581)
-      const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
-      const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
-      await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_comercial] ' + pregunta, wa_message_id: idc ?? null });
+      await pasarPendientes(sb, negocio.id, contacto.id, canal);
+      // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581). En TikTok no se pregunta: no permite campañas
+      if (m.canal !== 'tiktok') {
+        const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
+        const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
+        await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_comercial] ' + pregunta, wa_message_id: idc ?? null });
+      }
     } else {
       const aviso = negocio.aviso_privacidad || `¡Hola! Gracias por escribir a ${negocio.nombre}. Para atenderte, ${negocio.razon_social ?? negocio.nombre} tratará tus datos según su política de privacidad (Ley 1581 de 2012), solo para responderte y darte información de nuestros productos. Puedes conocerlos, actualizarlos o pedir que los borremos escribiendo a ${negocio.responsable_datos ?? 'nuestro responsable de datos'}. ¿Nos autorizas?`;
       if (nuevo || !(await yaPreguntoAviso(sb, contacto.id))) {
@@ -317,7 +352,7 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
 
   if (!respuesta) return;
   // Si el cliente habló con nota de voz, respondemos con voz mientras queden minutos del plan
-  if (m.tipo === 'audio' && canal.audio && !respuesta.includes('http') && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
+  if (m.tipo === 'audio' && canal.audio && hayRespuestaConVoz() && !respuesta.includes('http') && (await quedaVoz(sb, negocio.id, negocio.plan as Plan))) {
     try {
       const audio = await textoAVoz(respuesta);
       const id = await canal.audio(m.de, audio);
@@ -329,8 +364,39 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
   await decir(respuesta);
 }
 
+/** Pasa una nota de voz a texto y la guarda en su mensaje. Si falla, el chat sigue y el equipo recibe una alerta si hay algo que arreglar. */
+async function pasarATexto(sb: SB, negocioId: string, mensajeId: string, bajar: () => Promise<{ datos: ArrayBuffer; mime: string }>) {
+  let texto = VOZ_FALLIDA;
+  try {
+    const { datos, mime } = await bajar();
+    const t = await vozATexto(datos, mime);
+    texto = t.texto || VOZ_FALLIDA;
+    await sb.from('consumo').insert({ negocio_id: negocioId, tipo: 'voz_stt_seg', cantidad: t.segundos });
+  } catch (e) {
+    console.error('[voz]', negocioId, (e as Error).message);
+    const aviso = e instanceof ErrorVoz ? e.aviso : undefined;
+    if (aviso) {
+      const { count } = await sb.from('alertas').select('id', { count: 'exact', head: true }).eq('negocio_id', negocioId).eq('tipo', 'notas_de_voz').eq('atendida', false);
+      if (!count) await sb.from('alertas').insert({ negocio_id: negocioId, tipo: 'notas_de_voz', detalle: aviso });
+    }
+  }
+  const { error } = await sb.from('mensajes').update({ texto }).eq('negocio_id', negocioId).eq('wa_message_id', mensajeId);
+  if (error) console.error('[voz] no se guardó el texto', negocioId, error.message);
+  return texto;
+}
+
+/** El cliente acaba de autorizar: se pasan a texto las notas de voz que mandó antes, para que el agente responda lo que preguntó. */
+async function pasarPendientes(sb: SB, negocioId: string, contactoId: string, canal: Canal) {
+  const { data } = await sb.from('mensajes').select('wa_message_id, media_id').eq('contacto_id', contactoId).eq('tipo', 'audio').eq('texto', VOZ_SIN_AUTORIZAR)
+    .order('created_at', { ascending: false }).limit(5);
+  await Promise.all((data ?? []).map((x) => pasarATexto(sb, negocioId, x.wa_message_id!, async () => {
+    if (!x.media_id || !canal.descargar) throw new Error('El canal no guarda el audio');
+    return canal.descargar(x.media_id);
+  })));
+}
+
 async function ofrecerHorarios(sb: SB, negocio: Negocio, canal: Canal, contactoId: string, a: string, texto: string, desde: Date, servicio = '') {
-  const lista = await libres(sb, negocio, desde, 5);
+  const lista = await libres(sb, negocio, desde, Math.min(5, (canal.maxBotones ?? 6) - 1)); // el último botón es "Más horarios"
   const s = (servicio || '').replace(/\|/g, ' ').slice(0, 40);
   if (!lista.length) {
     await enviar(sb, canal, negocio.id, contactoId, a, `${texto}\n\nPor ahora no veo espacios libres en los próximos 14 días. Ya le aviso a una persona para buscarte un horario.`, 'agente');
@@ -364,11 +430,26 @@ async function enviar(sb: SB, canal: Canal, negocioId: string, contactoId: strin
   await sb.from('mensajes').insert({ negocio_id: negocioId, contacto_id: contactoId, direccion: 'saliente', autor, texto, wa_message_id: id ?? null });
 }
 
+/** Guarda en el CRM el mensaje privado que se le envió a quien comentó en Instagram. */
+export async function guardarPrivado(sb: SB, negocioId: string, igsid: string, usuarioIg: string | undefined, texto: string, mensajeId?: string) {
+  const buscar = () => sb.from('contactos').select('id').eq('negocio_id', negocioId).eq('canal', 'instagram').eq('wa_id', igsid).maybeSingle();
+  let { data: c } = await buscar();
+  if (!c) {
+    const nuevo = await sb.from('contactos').insert({ negocio_id: negocioId, canal: 'instagram', wa_id: igsid, nombre: usuarioIg ? `@${usuarioIg}` : null, origen: 'organico', ultimo_mensaje_at: new Date().toISOString() }).select('id').single();
+    c = nuevo.data ?? (await buscar()).data; // si contestó al mismo tiempo, el webhook ya lo creó
+    if (nuevo.data) await sb.from('consumo').insert({ negocio_id: negocioId, tipo: 'conversacion', cantidad: 1 });
+  }
+  if (!c) throw new Error('No se pudo crear el contacto');
+  const { error } = await sb.from('mensajes').insert({ negocio_id: negocioId, contacto_id: c.id, direccion: 'saliente', autor: 'humano', texto, wa_message_id: mensajeId ?? null });
+  if (error) throw new Error(error.message);
+}
+
 /** Canal para escribirle a un contacto ya guardado (lo usan el panel, el seguimiento y las campañas). */
 export async function canalDeContacto(sb: SB, negocioId: string, canal: TipoCanal): Promise<Canal | null> {
   const { data: n } = await sb.from('negocios').select('wa_token, phone_number_id, page_token').eq('id', negocioId).single();
   if (!n) return null;
   if (canal === 'whatsapp') return n.wa_token && n.phone_number_id ? canalWhatsapp(n.phone_number_id, n.wa_token) : null;
+  if (canal === 'tiktok') { const c = await cuentaTiktok(sb, negocioId); return c && canalTiktok(c.businessId, c.acceso); }
   return n.page_token ? canalMeta(canal, n.page_token) : null;
 }
 

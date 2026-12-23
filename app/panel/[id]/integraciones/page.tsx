@@ -1,20 +1,24 @@
-import { admin, usuario } from '@/lib/supabase';
+import { admin, sesion, usuario } from '@/lib/supabase';
 import { modulosNegocio } from '@/lib/api';
 import Link from 'next/link';
 import { MODULOS } from '@/lib/modulos';
 import ConectarRedes from '@/components/ConectarRedes';
+import ConectarTiktok from '@/components/ConectarTiktok';
+import { tiktokListo } from '@/lib/tiktok';
 import { guardarAgenda, desconectarGoogle, guardarPasarela } from './acciones';
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-export default async function Integraciones({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ google?: string }> }) {
+export default async function Integraciones({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ google?: string; tiktok?: string }> }) {
   const { id } = await params;
-  const { google } = await searchParams;
+  const { google, tiktok } = await searchParams;
   const { data: v } = await (await usuario()).from('negocios').select('id, plan').eq('id', id).single();
   if (!v) return null;
   const modulos = await modulosNegocio(await usuario(), id, v.plan);
   // Columnas privadas (tokens y llaves): se leen en el servidor y solo se muestra si están conectadas
   const { data: n } = await admin().from('negocios').select('fb_page_id, ig_id, page_token, google_refresh_token, google_calendario, agenda, pasarela, pasarela_llave').eq('id', id).single();
+  const verTiktok = tiktokListo() || (await sesion())?.esAdmin;
+  const { data: cuentaTt } = verTiktok ? await admin().from('tiktok_cuentas').select('usuario, renovacion_vence_at').eq('negocio_id', id).maybeSingle() : { data: null };
   const agenda = (n?.agenda ?? { duracion_min: 60, dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }) as { duracion_min: number; dias: number[]; desde: string; hasta: string };
   const sitio = process.env.NEXT_PUBLIC_SITIO_URL ?? '';
   const avisoPago = n?.pasarela ? `${sitio}/api/pagos/${n.pasarela}?n=${id}` : '';
@@ -23,6 +27,7 @@ export default async function Integraciones({ params, searchParams }: { params: 
     <div className="space-y-6">
       <h1 className="text-3xl">Integraciones</h1>
       <ConectarRedes negocioId={id} actual={n?.page_token ? `Conectado${n.ig_id ? ' · Instagram y Messenger' : ' · Messenger'}` : null} />
+      {verTiktok && <ConectarTiktok negocioId={id} listo={tiktokListo()} cuenta={cuentaTt} aviso={tiktok} />}
 
       {!modulos.has('agenda') ? <section className="tarjeta p-6"><h2 className="text-2xl">Agenda de citas (Google Calendar)</h2><p className="mt-2 text-sm text-suave">Viene con el módulo {MODULOS.agenda.nombre}. <Link href={`/panel/${id}/modulos`} className="underline">Ver módulos</Link></p></section> : <section className="tarjeta p-6">
         <h2 className="text-2xl">Agenda de citas (Google Calendar)</h2>

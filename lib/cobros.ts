@@ -1,6 +1,7 @@
 // Pagos confirmados por las pasarelas: cobros del chat (al cliente final) y facturas de NBC (a los negocios).
 import { admin } from './supabase';
 import { registrarVenta, canalDeContacto, alertar } from './procesar';
+import type { TipoCanal } from './canales';
 import { pesos } from './planes';
 import { valorAlcanza } from './pagos';
 import { modulosNegocio } from './api';
@@ -41,7 +42,7 @@ export async function pagoConfirmado(sb: SB, ambito: Ambito, buscar: { referenci
       const { data: p } = await sb.from('pagos_pendientes').update({ estado: 'pagado', pagado_at: new Date().toISOString() }).eq('id', c.pago_pendiente_id).eq('negocio_id', c.negocio_id).eq('estado', 'pendiente').select('id');
       if (!p?.length && n) await alertar(sb, n, 'humano', `Entró un pago de ${pesos(Number(c.valor))} por enlace (${c.referencia}), pero ese pendiente ya estaba pagado o anulado.`);
     } else await registrarVenta(sb, c.negocio_id, c.contacto_id, valor ?? Number(c.valor), 'agente');
-    const k = c.contacto as unknown as { wa_id: string; canal: 'whatsapp' | 'instagram' | 'messenger'; nombre: string | null };
+    const k = c.contacto as unknown as { wa_id: string; canal: TipoCanal; nombre: string | null };
     const canal = await canalDeContacto(sb, c.negocio_id, k.canal);
     const texto = `¡Recibimos tu pago de ${pesos(valor ?? Number(c.valor))}! ${c.venta_lote_id || c.pago_pendiente_id ? 'Gracias por tu pago' : 'Gracias por tu compra'} 🙌`;
     if (canal) {
