@@ -1,5 +1,7 @@
-// Planes comerciales de NBC. Precios en pesos colombianos antes de IVA.
+// Planes comerciales. Precios en pesos colombianos antes de IVA.
 // Solo hay dos planes. Todo lo demás se vende aparte como módulo (lib/modulos.ts).
+import { MARCA } from './marca.ts';
+
 export type Plan = 'responde' | 'crece';
 export const IVA = 0.19;
 
@@ -22,7 +24,7 @@ export const PLANES: Record<Plan, {
     modulos: [],
     incluye: [
       'Implementación hecha por nuestro equipo técnico en unos 3 días hábiles',
-      'IA en tu WhatsApp oficial, Instagram y Messenger, entrenada en neuroventas',
+      `IA en tu WhatsApp oficial, Instagram y Messenger, ${MARCA.textos.entrenada}`,
       'Conoce tu negocio: datos, catálogo, precios y preguntas frecuentes',
       'Responde al instante, de día y de noche, y entiende notas de voz (60 min de voz al mes)',
       'CRM que clasifica a cada cliente por temperatura y te lo pasa cuando hace falta una persona',

@@ -1,3 +1,4 @@
+import { MARCA } from '@/lib/marca';
 import Link from 'next/link';
 import { guardia } from '@/lib/guardia';
 import { admin } from '@/lib/supabase';
@@ -34,7 +35,7 @@ export default async function Pauta({ params, searchParams }: { params: Promise<
         <div className="mr-auto"><h1 className="text-3xl">Origen por anuncio y pauta</h1><p className="text-sm text-suave">Cada chat que llega de un anuncio de Meta queda marcado con el anuncio que lo trajo.</p></div>
         <div className="flex rounded-xl border border-borde bg-tarjeta p-1 text-sm">{[7, 15, 30, 90].map((d) => <Link key={d} href={`?dias=${d}`} className={`rounded-lg px-3 py-1.5 ${d === dias ? 'bg-primario text-white' : 'text-suave'}`}>{d} días</Link>)}</div>
       </div>
-      {!n?.meta_ads_cuenta && <p className="tarjeta p-4 text-sm">Para ver el gasto y el costo por venta, el equipo de NBC conecta tu cuenta publicitaria de Meta (solo lectura).</p>}
+      {!n?.meta_ads_cuenta && <p className="tarjeta p-4 text-sm">Para ver el gasto y el costo por venta, el equipo de {MARCA.corto} conecta tu cuenta publicitaria de Meta (solo lectura).</p>}
       {error && <p className="tarjeta p-4 text-sm text-red-500">No se pudo leer la pauta: {error}</p>}
       <div className="grid gap-4 sm:grid-cols-4">{['costo_interesado', 'costo_venta', 'roas', 'mejor_anuncio'].map((k) => ind[k] && <div key={k} className="tarjeta p-5"><p className="etiqueta">{ind[k].nombre}</p><p className="font-serif text-2xl">{ind[k].valor}</p></div>)}</div>
       <section className="tarjeta overflow-x-auto p-5">

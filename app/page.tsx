@@ -1,3 +1,5 @@
+import Logo from '@/components/Logo';
+import { MARCA } from '@/lib/marca';
 import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import Autodiagnostico from '@/components/Autodiagnostico';
@@ -23,7 +25,7 @@ export default function Inicio() {
     <main>
       <header className="sticky top-0 z-10 border-b border-borde bg-fondo/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
-          <span className="font-serif text-xl">Neuro Business Center</span>
+          <Logo />
           <nav className="flex items-center gap-4 text-sm">
             <a href="#planes" className="hidden text-suave sm:inline">Planes</a>
             <a href="#modulos" className="hidden text-suave sm:inline">Módulos</a>
@@ -37,7 +39,7 @@ export default function Inicio() {
       <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
         <div>
           <h1 className="text-5xl leading-tight md:text-6xl">Tu negocio responde en segundos. <em className="pr-2 text-primario">Tú</em> te dedicas a atraer clientes.</h1>
-          <p className="mt-6 text-lg text-suave">Un CRM con inteligencia artificial en WhatsApp, Instagram y Messenger que ya viene entrenado en neuroventas. Responde de día y de noche, entiende notas de voz y clasifica a cada cliente. Cuando lo necesites, le sumas módulos para tu operación: inventario, agenda, contratos, caja, facturación electrónica, nómina y más.</p>
+          <p className="mt-6 text-lg text-suave">Un CRM con inteligencia artificial en WhatsApp, Instagram y Messenger que ya viene {MARCA.textos.entrenado}. Responde de día y de noche, entiende notas de voz y clasifica a cada cliente. Cuando lo necesites, le sumas módulos para tu operación: inventario, agenda, contratos, caja, facturación electrónica, nómina y más.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#planes" className="boton boton-primario">Ver planes</a>
             <a href="#diagnostico" className="boton boton-linea">¿Qué plan necesito?</a>
@@ -113,7 +115,7 @@ export default function Inicio() {
 
       <section className="mx-auto max-w-6xl px-5 py-16">
         <h2 className="text-4xl md:text-5xl">Nosotros lo implementamos. <em className="text-primario-oscuro">Tú dedicas menos de una hora.</em></h2>
-        <p className="mt-3 max-w-3xl text-suave">El agente ya viene entrenado en neuroventas y persuasión. Tú nos cuentas sobre tu negocio en un formulario y nuestro equipo técnico lo deja funcionando en unos 3 días hábiles.</p>
+        <p className="mt-3 max-w-3xl text-suave">El agente ya viene {MARCA.textos.entrenado}. Tú nos cuentas sobre tu negocio en un formulario y nuestro equipo técnico lo deja funcionando en unos 3 días hábiles.</p>
         <ol className="mt-8 grid gap-4 md:grid-cols-4">
           {PASOS.map(([quien, titulo, texto]) => (
             <li key={titulo} className="border-t border-primario/40 pt-4"><p className="text-xs text-primario-oscuro">{quien}</p><h3 className="mt-1 text-2xl">{titulo}</h3><p className="mt-2 text-sm text-suave">{texto}</p></li>
@@ -149,7 +151,7 @@ export default function Inicio() {
       </section>
 
       <footer className="border-t border-borde py-10 text-center text-sm text-suave">
-        <p className="font-serif text-lg text-texto">Neuro Business Center</p>
+        <p className="font-serif text-lg text-texto">{MARCA.nombre}</p>
         <p>Villavicencio, Meta · Tratamiento de datos conforme a la Ley 1581 de 2012 · <Link href="/privacidad" className="underline">Política de privacidad</Link> · <Link href="/terminos" className="underline">Términos de uso</Link></p>
       </footer>
     </main>

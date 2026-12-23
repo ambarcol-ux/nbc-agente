@@ -2,6 +2,7 @@
 import { admin } from './supabase';
 import { PLANES, IVA, conIva, pesos, type Plan } from './planes';
 import { MODULOS, implementacionModulo, mensualidad, esModulo } from './modulos';
+import { MARCA } from './marca';
 import { crearEnlace, referencia, type Pasarela } from './pagos';
 import { enviarPlantilla, enviarTexto } from './whatsapp';
 
@@ -15,7 +16,7 @@ const fecha = (d: Date) => d.toISOString().slice(0, 10);
 export async function facturar(sb: SB, n: { id: string; nombre: string; plan: Plan; dueno_whatsapp: string | null }, concepto: 'implementacion' | 'mensualidad' | 'extras' | 'modulo', periodo: string, valor: number, detalle: string, clave = '', lineas?: unknown) {
   const { data: ya } = await sb.from('facturas_nbc').select('id').eq('negocio_id', n.id).eq('concepto', concepto).eq('periodo', periodo).eq('clave', clave).maybeSingle();
   if (ya || valor <= 0) return null;
-  const ref = referencia('NBC');
+  const ref = referencia(MARCA.corto.toUpperCase());
   const total = conIva(valor);
   let url: string | null = null;
   const pasarela = process.env.NBC_PASARELA as Pasarela | undefined, llave = process.env.NBC_PASARELA_LLAVE;
