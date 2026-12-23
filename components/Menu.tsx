@@ -5,15 +5,16 @@ import Icono from './Icono';
 
 export type ItemMenu = { ruta: string; nombre: string; icono: string; grupo?: string };
 
-/** Menú lateral oscuro (en el celular se vuelve una fila deslizable arriba). */
-export default function Menu({ base, items, marca, logo, pie }: { base: string; items: ItemMenu[]; marca: string; logo?: string | null; pie?: React.ReactNode }) {
+/** Menú lateral oscuro (en el celular se vuelve una fila deslizable arriba). `logoCompleto` ya trae el nombre. */
+export default function Menu({ base, items, marca, logo, logoCompleto, pie }: { base: string; items: ItemMenu[]; marca: string; logo?: string | null; logoCompleto?: string | null; pie?: React.ReactNode }) {
   const ruta = usePathname();
   const activo = (r: string) => (r === '' ? ruta === base || ruta === base + '/' : ruta.startsWith(`${base}/${r}`));
   return (
     <aside className="bg-menu text-menu-texto lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col">
       <div className="flex items-center gap-2.5 px-5 py-4 lg:py-6">
-        {logo ? <img src={logo} alt={marca} className="h-8" /> : <span className="grid h-9 w-9 place-items-center rounded-xl bg-primario font-serif text-sm text-white">{marca.split(' ').map((p) => p[0]).slice(0, 3).join('')}</span>}
-        <span className="font-serif text-[15px] leading-tight text-white">{marca}</span>
+        {logoCompleto ? <img src={logoCompleto} alt={marca} className="h-9 w-auto" /> : <>
+        {logo ? <img src={logo} alt="" className="h-8" /> : <span className="grid h-9 w-9 place-items-center rounded-xl bg-primario font-serif text-sm text-white">{marca.split(' ').map((p) => p[0]).slice(0, 3).join('')}</span>}
+        <span className="font-serif text-[15px] leading-tight text-white">{marca}</span></>}
       </div>
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 text-sm lg:flex-1 lg:flex-col lg:overflow-y-auto lg:pb-6">
         {items.map((it, k) => {

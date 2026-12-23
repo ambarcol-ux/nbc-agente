@@ -1,3 +1,4 @@
+import { MARCA } from '@/lib/marca';
 import Link from 'next/link';
 import { admin, sesion, usuario } from '@/lib/supabase';
 import AjustesIA, { ClaveAnthropic, EnsenarIA } from '@/components/AjustesIA';
@@ -24,7 +25,7 @@ export default async function PaginaIA({ params }: { params: Promise<{ id: strin
   return (
     <div className="space-y-6">
       <div><h1 className="text-2xl">Inteligencia artificial</h1><p className="text-sm text-suave">Cómo responde tu agente, con qué cuenta y qué sabe.</p></div>
-      {!n.agente_activo && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Tu agente todavía está en implementación. Estos ajustes empiezan a aplicar cuando NBC lo active.</p>}
+      {!n.agente_activo && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Tu agente todavía está en implementación. Estos ajustes empiezan a aplicar cuando {MARCA.corto} lo active.</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="tarjeta p-5"><p className="text-sm text-suave">Consumo de IA este mes</p><p className="mt-1 font-serif text-2xl">${Math.round(usd * TRM).toLocaleString('es-CO')}</p><p className="text-xs text-suave">US${usd.toFixed(2)} · {Math.round((suma('tokens_entrada') + suma('tokens_salida')) / 1000).toLocaleString('es-CO')} mil tokens</p></div>
         <Link href={`/panel/${id}/conversaciones`} className="tarjeta p-5 hover:border-primario"><p className="text-sm text-suave">Chats con la IA pausada</p><p className="mt-1 font-serif text-2xl">{pausados ?? 0}</p><p className="text-xs text-primario-oscuro">Los atiende tu equipo →</p></Link>

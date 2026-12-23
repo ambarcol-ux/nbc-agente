@@ -1,3 +1,4 @@
+import { MARCA } from '@/lib/marca';
 import { usuario } from '@/lib/supabase';
 import { guardarInstrucciones } from '../acciones';
 
@@ -8,8 +9,8 @@ export default async function Instrucciones() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
       <form action={guardarInstrucciones} className="space-y-3">
-        <h1 className="text-3xl">Instrucciones de neuroventas</h1>
-        <p className="text-sm text-suave">Metodología de NBC. Al guardar, se crea una versión nueva y todos los agentes la usan desde el siguiente mensaje. Solo la ve el equipo de NBC.</p>
+        <h1 className="text-3xl">{MARCA.textos.menuMetodologia}: instrucciones del agente</h1>
+        <p className="text-sm text-suave">Metodología de Neuro Business Center (NBC). Al guardar, se crea una versión nueva y todos los agentes la usan desde el siguiente mensaje. Solo la ve el equipo de {MARCA.corto}.</p>
         <textarea name="contenido" rows={24} defaultValue={activa?.contenido ?? ''} className="campo font-mono text-sm" required />
         <button className="boton boton-primario">Guardar y actualizar todos los agentes</button>
       </form>

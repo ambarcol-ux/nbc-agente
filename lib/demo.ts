@@ -1,6 +1,7 @@
 // Modo demo: si no hay Supabase configurado, la app funciona con datos de ejemplo en memoria
 // para poder ver el panel, los chats, las conexiones y la administración. Nada sale a WhatsApp ni a Meta.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { MARCA } from './marca';
 import { mensualidad } from './modulos.ts';
 import { planCuotas, sumarMeses, textoLiberacion } from './lotes.ts';
 import { analizarJornada, fechaLocal, sumarDias, turnosDe, type Horario } from './asistencia.ts';
@@ -17,7 +18,7 @@ const hace = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 
 function datos(): Record<string, Fila[]> {
   const t: Record<string, Fila[]> = {};
-  t.agencias = [{ id: AG, nombre: 'Neuro Business Center', logo_url: null, color_primario: '#5B4BDB', color_secundario: '#4535C2', whatsapp_soporte: '573000000000', fondo_pauta_pct: 10,
+  t.agencias = [{ id: AG, nombre: MARCA.nombre, logo_url: null, color_primario: MARCA.colores.primario, color_secundario: MARCA.colores.oscuro, whatsapp_soporte: '573000000000', fondo_pauta_pct: 10,
     videos: [
       { tema: 'Empezar', titulo: 'Cómo conectar tu WhatsApp en 5 minutos', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
       { tema: 'Empezar', titulo: 'Llenar el formulario guiado', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
@@ -37,7 +38,7 @@ function datos(): Record<string, Fila[]> {
   ];
   t.miembros = [{ user_id: YO, agencia_id: AG, negocio_id: null, rol: 'admin_agencia' }, { user_id: 'd9000000-0000-4000-8000-000000000002', agencia_id: null, negocio_id: N1, rol: 'dueno' },
     { user_id: 'd9000000-0000-4000-8000-000000000003', agencia_id: null, negocio_id: N1, rol: 'equipo' }];
-  t.instrucciones_base = [{ id: uid(), agencia_id: AG, version: 1, activa: true, contenido: 'Metodología de neuroventas de NBC (ejemplo).\n1. Conecta con la emoción antes del precio.\n2. Haz una pregunta a la vez.\n3. Ofrece dos opciones, nunca una sola.\n4. Cierra con un siguiente paso concreto.', created_at: hace(30 * 1440) }];
+  t.instrucciones_base = [{ id: uid(), agencia_id: AG, version: 1, activa: true, contenido: 'Metodología de ventas (ejemplo).\n1. Conecta con la emoción antes del precio.\n2. Haz una pregunta a la vez.\n3. Ofrece dos opciones, nunca una sola.\n4. Cierra con un siguiente paso concreto.', created_at: hace(30 * 1440) }];
   t.plantillas_sector = ['restaurante', 'salud', 'servicios', 'tienda'].map((s) => ({ id: uid(), agencia_id: AG, sector: s, nombre: s[0].toUpperCase() + s.slice(1), guion: `Guion de ventas para ${s} (ejemplo).`, objeciones: ['Está caro', 'Lo voy a pensar'] }));
   t.formularios = [
     { negocio_id: N1, datos: { nombre: 'Restaurante La Fogata', sector: 'restaurante', ciudad: 'Villavicencio', horario: 'Lunes a domingo, 12 m a 10 p. m.', catalogo: 'Carne a la llanera $42.000\nMamona para 2 $78.000\nPicada familiar $95.000', domicilios: 'Sí, $5.000 en el casco urbano', chats_autorizados: 'Sí' }, paso_actual: 10, enviado_at: hace(55 * 1440), updated_at: hace(55 * 1440) },
@@ -178,12 +179,12 @@ function datos(): Record<string, Fila[]> {
   t.citas.forEach((c) => Object.assign(c, { sede_id: S1, servicio_id: t.servicios[0].id, primera_visita: false, codigo_llegada: 'demollegada0001', llegada_at: null, recordatorio_at: null, origen: 'chat' }));
   const mesN1 = mensualidad('crece', t.negocio_modulos.filter((m) => m.negocio_id === N1) as never, 2);
   t.facturas_nbc = [
-    { id: uid(), negocio_id: N1, concepto: 'implementacion', periodo: per(2), valor: 1000000, iva: 190000, referencia: 'NBC-1', url: null, estado: 'pagada', vence: per(2), pagada_at: hace(55 * 1440), created_at: hace(58 * 1440) },
-    { id: uid(), negocio_id: N1, concepto: 'mensualidad', periodo: per(1), valor: 300000, iva: 57000, referencia: 'NBC-2', url: null, estado: 'pagada', vence: per(1), pagada_at: hace(25 * 1440), created_at: hace(28 * 1440) },
-    { id: uid(), negocio_id: N1, concepto: 'mensualidad', periodo: per(0), valor: mesN1.total, iva: Math.round(mesN1.total * 0.19), clave: '', detalle: mesN1.lineas, referencia: 'NBC-3', url: 'https://checkout.wompi.co/l/demo', estado: 'pagada', vence: per(0), pagada_at: hace(3 * 1440), created_at: hace(5 * 1440) },
-    { id: uid(), negocio_id: N2, concepto: 'implementacion', periodo: per(1), valor: 1000000, iva: 190000, referencia: 'NBC-4', url: null, estado: 'pagada', vence: per(1), pagada_at: hace(2 * 1440), created_at: hace(38 * 1440) },
-    { id: uid(), negocio_id: N2, concepto: 'mensualidad', periodo: per(0), valor: 300000, iva: 57000, referencia: 'NBC-5', url: 'https://checkout.wompi.co/l/demo', estado: 'pagada', vence: per(0), pagada_at: hace(1 * 1440), created_at: hace(5 * 1440) },
-    { id: uid(), negocio_id: N3, concepto: 'implementacion', periodo: per(0), valor: 490000, iva: 93100, referencia: 'NBC-6', url: 'https://checkout.wompi.co/l/demo', estado: 'pendiente', vence: per(-1), pagada_at: null, created_at: hace(2 * 1440) },
+    { id: uid(), negocio_id: N1, concepto: 'implementacion', periodo: per(2), valor: 1000000, iva: 190000, referencia: `${MARCA.corto.toUpperCase()}-1`, url: null, estado: 'pagada', vence: per(2), pagada_at: hace(55 * 1440), created_at: hace(58 * 1440) },
+    { id: uid(), negocio_id: N1, concepto: 'mensualidad', periodo: per(1), valor: 300000, iva: 57000, referencia: `${MARCA.corto.toUpperCase()}-2`, url: null, estado: 'pagada', vence: per(1), pagada_at: hace(25 * 1440), created_at: hace(28 * 1440) },
+    { id: uid(), negocio_id: N1, concepto: 'mensualidad', periodo: per(0), valor: mesN1.total, iva: Math.round(mesN1.total * 0.19), clave: '', detalle: mesN1.lineas, referencia: `${MARCA.corto.toUpperCase()}-3`, url: 'https://checkout.wompi.co/l/demo', estado: 'pagada', vence: per(0), pagada_at: hace(3 * 1440), created_at: hace(5 * 1440) },
+    { id: uid(), negocio_id: N2, concepto: 'implementacion', periodo: per(1), valor: 1000000, iva: 190000, referencia: `${MARCA.corto.toUpperCase()}-4`, url: null, estado: 'pagada', vence: per(1), pagada_at: hace(2 * 1440), created_at: hace(38 * 1440) },
+    { id: uid(), negocio_id: N2, concepto: 'mensualidad', periodo: per(0), valor: 300000, iva: 57000, referencia: `${MARCA.corto.toUpperCase()}-5`, url: 'https://checkout.wompi.co/l/demo', estado: 'pagada', vence: per(0), pagada_at: hace(1 * 1440), created_at: hace(5 * 1440) },
+    { id: uid(), negocio_id: N3, concepto: 'implementacion', periodo: per(0), valor: 490000, iva: 93100, referencia: `${MARCA.corto.toUpperCase()}-6`, url: 'https://checkout.wompi.co/l/demo', estado: 'pendiente', vence: per(-1), pagada_at: null, created_at: hace(2 * 1440) },
   ];
   t.referidos = [{ id: uid(), agencia_id: AG, empresa: 'Distribuidora del Llano SAS', contacto: 'Gerente comercial', estado: 'en_negociacion', implementacion: 12000000, mensualidad: 1500000, pct_implementacion: 20, pct_mensualidad: 15, notas: null, created_at: hace(10 * 1440) }];
   t.reportes = []; t.invitaciones = [];
@@ -294,7 +295,7 @@ function datos(): Record<string, Fila[]> {
 
 const g = globalThis as unknown as { __demo?: Record<string, Fila[]> };
 const tablas = () => (g.__demo ??= datos());
-const USUARIOS: Record<string, string> = { [YO]: 'nbc@demo.co', 'd9000000-0000-4000-8000-000000000002': 'dueno@lafogata.co', 'd9000000-0000-4000-8000-000000000003': 'laura@lafogata.co' };
+const USUARIOS: Record<string, string> = { [YO]: 'equipo@demo.co', 'd9000000-0000-4000-8000-000000000002': 'dueno@lafogata.co', 'd9000000-0000-4000-8000-000000000003': 'laura@lafogata.co' };
 
 /** Une relaciones del select, por ejemplo "negocio:negocios(nombre, plan)". */
 function unir(fila: Fila, select: string): Fila {
@@ -362,7 +363,7 @@ class Consulta implements PromiseLike<{ data: any; error: any; count: number | n
   }
 }
 
-/** En la demo se entra como dueño de La Fogata (cliente) o como administrador de NBC. */
+/** En la demo se entra como dueño de La Fogata (cliente) o como administrador de la plataforma. */
 export const DUENO_DEMO = 'd9000000-0000-4000-8000-000000000002';
 export const NEGOCIO_DEMO = N1;
 

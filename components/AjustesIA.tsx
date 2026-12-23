@@ -1,4 +1,5 @@
 'use client';
+import { MARCA } from '@/lib/marca';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -71,7 +72,7 @@ export default function AjustesIA({ negocioId, inicial, puedeEditar }: { negocio
 
       <section className="tarjeta p-5">
         <h3 className="text-base">Reglas propias de tu negocio</h3>
-        <p className="mt-1 text-sm text-suave">Tono, lo que nunca debe decir, cuándo pasar a una persona. Se suman a la metodología de neuroventas.</p>
+        <p className="mt-1 text-sm text-suave">Tono, lo que nunca debe decir, cuándo pasar a una persona. Se suman a {MARCA.textos.metodologia}.</p>
         <form onSubmit={(e) => { e.preventDefault(); guardar({ ia_instrucciones: String(new FormData(e.currentTarget).get('reglas') ?? '') }); }}>
           <textarea name="reglas" disabled={des} defaultValue={a.ia_instrucciones ?? ''} rows={5} maxLength={4000} className="campo mt-3" placeholder={'Ejemplo:\n- Tutea al cliente y usa máximo un emoji por mensaje.\n- Nunca ofrezcas descuentos de más del 10 %.\n- Si preguntan por pedidos al por mayor, pasa con una persona.'} />
           {puedeEditar && <button className="boton boton-primario mt-3">Guardar reglas</button>}

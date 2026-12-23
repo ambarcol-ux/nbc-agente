@@ -39,7 +39,7 @@ export async function bajarTextoPublico(texto: string, { maxBytes = 5 * 1024 * 1
   for (let saltos = 0; saltos <= 3; saltos++) {
     const u = await enlacePublico(actual);
     if (!u) return null;
-    const r = await fetch(u, { redirect: 'manual', headers: { 'User-Agent': 'NBC-Agente/1.0' }, signal: AbortSignal.timeout(segundos * 1000) }).catch(() => null);
+    const r = await fetch(u, { redirect: 'manual', headers: { 'User-Agent': 'TuChat/1.0' }, signal: AbortSignal.timeout(segundos * 1000) }).catch(() => null);
     if (!r) return null;
     if (r.status >= 300 && r.status < 400) {
       const destino = r.headers.get('location');

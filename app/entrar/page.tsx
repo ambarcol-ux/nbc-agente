@@ -1,4 +1,6 @@
 'use client';
+import Logo from '@/components/Logo';
+import { MARCA } from '@/lib/marca';
 import { useState } from 'react';
 import { navegador } from '@/lib/navegador';
 
@@ -22,6 +24,7 @@ export default function Entrar() {
   return (
     <main className="grid min-h-screen place-items-center px-5">
       <form onSubmit={entrar} className="tarjeta w-full max-w-sm p-8">
+        <Logo className="mb-6 h-10" />
         <h1 className="text-3xl">Entra a tu panel</h1>
         <label className="mt-6 block"><span className="etiqueta">Usuario (tu correo)</span><input name="correo" className="campo mt-1" type="email" autoComplete="username" required placeholder="tucorreo@negocio.com" value={correo} onChange={(e) => setCorreo(e.target.value)} /></label>
         <label className="mt-3 block"><span className="etiqueta">Contraseña</span><input name="clave" className="campo mt-1" type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} /></label>
@@ -30,7 +33,7 @@ export default function Entrar() {
         <div role="status">
           {estado === 'enviado' && <p className="mt-4 text-sm text-primario-oscuro">Listo. Revisa tu correo y abre el enlace. Al entrar puedes cambiar tu contraseña tocando tus iniciales.</p>}
           {estado === 'error-clave' && <p className="mt-4 text-sm text-red-400">El correo o la contraseña no coinciden.</p>}
-          {estado === 'error' && <p className="mt-4 text-sm text-red-400">No pudimos enviar el enlace. Revisa el correo; si aún no tienes cuenta, pide a NBC que te invite.</p>}
+          {estado === 'error' && <p className="mt-4 text-sm text-red-400">No pudimos enviar el enlace. Revisa el correo; si aún no tienes cuenta, pide a {MARCA.corto} que te invite.</p>}
         </div>
       </form>
     </main>

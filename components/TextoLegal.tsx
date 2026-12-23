@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import Logo from '@/components/Logo';
 import type { TextoLegal as Texto } from '@/lib/legal';
 
 /** **negrita** y [texto](enlace) */
@@ -30,7 +31,7 @@ export default function TextoLegal({ titulo, vigencia, texto }: Texto) {
   return (
     <main className="mx-auto max-w-3xl px-5 py-12 leading-relaxed">
       <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <Link href="/" className="mr-auto font-serif text-xl">TuChat</Link>
+        <Link href="/" className="mr-auto"><Logo /></Link>
         <Link href="/terminos" className="underline">Términos de uso</Link>
         <Link href="/privacidad" className="underline">Política de privacidad</Link>
       </nav>
