@@ -1,4 +1,5 @@
 import { desconectarTiktok } from '@/app/panel/[id]/integraciones/acciones';
+import BotonConfirmar from '@/components/BotonConfirmar';
 
 const AVISO: Record<string, string> = {
   ok: '¡TikTok conectado! Los mensajes nuevos llegan a Conversaciones.',
@@ -27,7 +28,7 @@ export default function ConectarTiktok({ negocioId, listo, cuenta, aviso }: { ne
         ? <form action={desconectarTiktok.bind(null, negocioId)} className="mt-4 flex flex-wrap items-center gap-3">
             <span className="chip">Conectado{cuenta.usuario ? ` · @${cuenta.usuario}` : ''}</span>
             {listo && <a href={`/api/tiktok/conectar?n=${negocioId}`} className="text-sm underline">Volver a conectar</a>}
-            <button className="text-sm text-suave underline">Desconectar</button>
+            <BotonConfirmar className="text-sm text-suave underline" pregunta="¿Desconectar TikTok? Se borran para siempre los mensajes de TikTok y los nombres de esos contactos. Las ventas y citas se conservan sin nombre.">Desconectar</BotonConfirmar>
             <span className="text-sm text-suave">Hay que volver a conectarla antes del {fecha}.</span>
           </form>
         : listo

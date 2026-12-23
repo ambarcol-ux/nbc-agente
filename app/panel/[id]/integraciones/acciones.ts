@@ -45,6 +45,9 @@ export async function desconectarTiktok(id: string) {
   // Si TikTok ya había quitado el acceso no hay nada que revocar: igual se borra de aquí
   try { const c = await cuentaTiktok(sb, id); if (c) await revocarClave(c.acceso); }
   catch (e) { console.error('[tiktok desconectar]', id, (e as Error).message); }
+  // TikTok exige borrar los datos cuando la cuenta retira el permiso. Va antes que la cuenta para poder reintentar.
+  const { error: datos } = await sb.rpc('nbc_borrar_tiktok', { p_negocio: id });
+  if (datos) { console.error('[tiktok borrar datos]', id, datos.message); throw new Error('No se pudieron borrar los mensajes de TikTok. Inténtalo de nuevo.'); }
   const { error } = await sb.from('tiktok_cuentas').delete().eq('negocio_id', id);
   if (error) throw new Error('No se pudo desconectar TikTok. Inténtalo de nuevo.');
   revalidatePath(`/panel/${id}/integraciones`);

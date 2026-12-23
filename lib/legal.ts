@@ -182,7 +182,7 @@ Usamos los datos que recibimos de WhatsApp, Instagram y Messenger solo para que 
 
 La conexión con TikTok funcionará cuando TikTok la apruebe y el negocio autorice su cuenta Business. En ese caso trataremos el identificador y el nombre de usuario de la cuenta conectada, el identificador de la conversación, el nombre de quien escribe y los mensajes directos. Las claves de acceso se guardan cifradas.
 
-Usaremos los datos de TikTok solo para que el negocio reciba y responda sus mensajes, también con inteligencia artificial como explica la sección 4. No los vendemos ni los usamos para publicidad. El negocio puede desconectar la cuenta desde su panel: al hacerlo, borramos las claves y le pedimos a TikTok retirar el permiso. Los mensajes ya recibidos se conservan según la sección 9.
+Usaremos los datos de TikTok solo para que el negocio reciba y responda sus mensajes, también con inteligencia artificial como explica la sección 4. No los vendemos ni los usamos para publicidad. El negocio puede desconectar la cuenta desde su panel: al hacerlo, borramos las claves y le pedimos a TikTok retirar el permiso. También borramos los mensajes de TikTok ya recibidos y el nombre y el identificador de esos contactos. Las ventas, citas, pagos y pruebas de autorización se conservan sin esos datos.
 
 ## 8. Datos de Google
 
