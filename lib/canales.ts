@@ -1,15 +1,18 @@
-// Canales de mensajería: WhatsApp (Cloud API) e Instagram / Messenger (Messenger Platform).
+// Canales de mensajería: WhatsApp (Cloud API), Instagram / Messenger (Messenger Platform) y TikTok (Business Messaging API).
 import * as wa from './whatsapp';
+import * as tt from './tiktok';
 import { DEMO } from './demo';
 
 // En modo demo no se envía nada: se simula el envío
 const simulado = (tipo: TipoCanal): Canal => ({ tipo, texto: async () => `demo-${Date.now()}`, botones: async () => `demo-${Date.now()}`, plantilla: async () => `demo-${Date.now()}` });
 
-export type TipoCanal = 'whatsapp' | 'instagram' | 'messenger';
+export type TipoCanal = 'whatsapp' | 'instagram' | 'messenger' | 'tiktok';
 export type Boton = { id: string; titulo: string };
 
 export interface Canal {
   tipo: TipoCanal;
+  /** Botones que caben en un mensaje, si son menos de los 6 de los horarios */
+  maxBotones?: number;
   texto(a: string, t: string): Promise<string | undefined>;
   botones(a: string, t: string, b: Boton[]): Promise<string | undefined>;
   audio?(a: string, datos: ArrayBuffer): Promise<string | undefined>;
@@ -57,5 +60,15 @@ export function canalMeta(tipo: 'instagram' | 'messenger', pageToken: string): C
     tipo,
     texto: (a, t) => enviar(a, { text: t.slice(0, 1000) }),
     botones: (a, t, b) => enviar(a, { text: t.slice(0, 1000), quick_replies: b.slice(0, 13).map((x) => ({ content_type: 'text', title: x.titulo.slice(0, 20), payload: x.id })) }),
+  };
+}
+
+/** TikTok: el destinatario es la conversación, no la persona. */
+export function canalTiktok(businessId: string, acceso: string): Canal {
+  if (DEMO) return { ...simulado('tiktok'), maxBotones: tt.MAX_BOTONES };
+  return {
+    tipo: 'tiktok', maxBotones: tt.MAX_BOTONES,
+    texto: (a, t) => tt.enviarTexto(businessId, acceso, a, t),
+    botones: (a, t, b) => tt.enviarBotones(businessId, acceso, a, t, b),
   };
 }

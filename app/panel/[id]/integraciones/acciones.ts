@@ -1,8 +1,10 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { conModulo } from '@/lib/api';
+import { conModulo, permiso } from '@/lib/api';
 import type { Modulo } from '@/lib/modulos';
 import { admin } from '@/lib/supabase';
+import { revocarClave } from '@/lib/tiktok';
+import { cuentaTiktok } from '@/lib/tiktok-cuenta';
 
 async function negocioSuperior(id: string, modulo: Modulo = 'agenda') {
   const p = await conModulo(id, modulo);
@@ -34,5 +36,16 @@ export async function guardarPasarela(id: string, f: FormData) {
   if (secreto) cambios.pasarela_secreto = secreto;
   if (!cambios.pasarela) { cambios.pasarela_llave = null; cambios.pasarela_secreto = null; }
   await admin().from('negocios').update(cambios).eq('id', id);
+  revalidatePath(`/panel/${id}/integraciones`);
+}
+
+export async function desconectarTiktok(id: string) {
+  if (!(await permiso(id))) throw new Error('Sin permiso');
+  const sb = admin();
+  // Si TikTok ya había quitado el acceso no hay nada que revocar: igual se borra de aquí
+  try { const c = await cuentaTiktok(sb, id); if (c) await revocarClave(c.acceso); }
+  catch (e) { console.error('[tiktok desconectar]', id, (e as Error).message); }
+  const { error } = await sb.from('tiktok_cuentas').delete().eq('negocio_id', id);
+  if (error) throw new Error('No se pudo desconectar TikTok. Inténtalo de nuevo.');
   revalidatePath(`/panel/${id}/integraciones`);
 }

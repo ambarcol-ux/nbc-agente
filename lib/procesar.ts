@@ -1,8 +1,10 @@
-// Procesa cada mensaje que llega por WhatsApp, Instagram o Messenger:
+// Procesa cada mensaje que llega por WhatsApp, Instagram, Messenger o TikTok:
 // CRM, autorización de datos (Ley 1581), voz, agente, agenda, enlace de pago y alertas.
 import { admin } from './supabase';
 import * as wa from './whatsapp';
-import { canalMeta, canalWhatsapp, nombrePerfil, type Canal, type TipoCanal } from './canales';
+import { canalMeta, canalTiktok, canalWhatsapp, nombrePerfil, type Canal, type TipoCanal } from './canales';
+import { leerAviso, type Aviso } from './tiktok';
+import { cuentaTiktok } from './tiktok-cuenta';
 import { ErrorVoz, hayRespuestaConVoz, textoAVoz, vozATexto, VOZ_FALLIDA, VOZ_SIN_AUTORIZAR } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
 import { PLANES, type Plan } from './planes';
@@ -112,6 +114,34 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
   }
 }
 
+// ---------- TikTok (Business Messaging API) ----------
+export async function procesarTiktok(aviso: Aviso) {
+  const m = leerAviso(aviso);
+  if (!m) return;
+  const sb = admin();
+  const { data: cuenta } = await sb.from('tiktok_cuentas').select('negocio_id').eq('business_id', m.businessId).maybeSingle();
+  if (!cuenta) { console.warn('[tiktok] mensaje de una cuenta sin empresa conectada'); return; }
+  const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('id', cuenta.negocio_id).maybeSingle<Negocio>();
+  if (!negocio) return;
+  // Alguien del negocio contestó desde la app de TikTok: queda en el chat y la IA se pausa, como al escribir desde el panel
+  if (m.propio) {
+    const { data: c } = await sb.from('contactos').select('id').eq('negocio_id', negocio.id).eq('canal', 'tiktok').eq('wa_id', m.conversacion).maybeSingle();
+    if (!c) return;
+    const { error } = await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: c.id, direccion: 'saliente', autor: 'humano', tipo: m.tipo, texto: m.texto, wa_message_id: m.id });
+    if (!error) await sb.from('contactos').update({ en_humano: true, motivo_humano: 'Le contestaron desde la app de TikTok', ia_pausada_at: new Date().toISOString(), ia_sugerencia: null }).eq('id', c.id);
+    return;
+  }
+  // Sin acceso el mensaje igual queda en el chat: solo falla la respuesta
+  let acceso = '';
+  try { acceso = (await cuentaTiktok(sb, negocio.id))?.acceso ?? ''; }
+  catch (e) {
+    console.error('[tiktok] sin acceso', negocio.id, (e as Error).message);
+    const { count } = await sb.from('alertas').select('id', { count: 'exact', head: true }).eq('negocio_id', negocio.id).eq('tipo', 'tiktok_desconectado').eq('atendida', false);
+    if (!count) await alertar(sb, negocio, 'tiktok_desconectado', 'TikTok dejó de dar acceso a tu cuenta y los mensajes no se están respondiendo. Vuelve a conectarla en Integraciones.');
+  }
+  await procesarEntrante(sb, negocio, canalTiktok(m.businessId, acceso), { canal: 'tiktok', de: m.conversacion, id: m.id, tipo: m.tipo, texto: m.texto, boton: m.boton, perfil: m.perfil, mediaId: m.mediaId });
+}
+
 // ---------- Flujo común ----------
 async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entrante) {
   // 1. Contacto en el CRM (con el anuncio que lo trajo, si viene de uno)
@@ -154,10 +184,12 @@ async function procesarEntrante(sb: SB, negocio: Negocio, canal: Canal, m: Entra
       }
       await sb.from('contactos').update({ consentimiento_at: new Date().toISOString() }).eq('id', contacto.id);
       await pasarPendientes(sb, negocio.id, contacto.id, canal);
-      // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581)
-      const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
-      const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
-      await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_comercial] ' + pregunta, wa_message_id: idc ?? null });
+      // Autorización comercial aparte, opcional y sin preseleccionar (Ley 1581). En TikTok no se pregunta: no permite campañas
+      if (m.canal !== 'tiktok') {
+        const pregunta = '¿También quieres recibir promociones y novedades por este medio? Puedes cambiarlo cuando quieras.';
+        const idc = await canal.botones(m.de, pregunta, [{ id: 'comercial_si', titulo: 'Sí, quiero' }, { id: 'comercial_no', titulo: 'No, gracias' }]).catch(() => undefined);
+        await sb.from('mensajes').insert({ negocio_id: negocio.id, contacto_id: contacto.id, direccion: 'saliente', autor: 'sistema', texto: '[aviso_comercial] ' + pregunta, wa_message_id: idc ?? null });
+      }
     } else {
       const aviso = negocio.aviso_privacidad || `¡Hola! Gracias por escribir a ${negocio.nombre}. Para atenderte, ${negocio.razon_social ?? negocio.nombre} tratará tus datos según su política de privacidad (Ley 1581 de 2012), solo para responderte y darte información de nuestros productos. Puedes conocerlos, actualizarlos o pedir que los borremos escribiendo a ${negocio.responsable_datos ?? 'nuestro responsable de datos'}. ¿Nos autorizas?`;
       if (nuevo || !(await yaPreguntoAviso(sb, contacto.id))) {
@@ -364,7 +396,7 @@ async function pasarPendientes(sb: SB, negocioId: string, contactoId: string, ca
 }
 
 async function ofrecerHorarios(sb: SB, negocio: Negocio, canal: Canal, contactoId: string, a: string, texto: string, desde: Date, servicio = '') {
-  const lista = await libres(sb, negocio, desde, 5);
+  const lista = await libres(sb, negocio, desde, Math.min(5, (canal.maxBotones ?? 6) - 1)); // el último botón es "Más horarios"
   const s = (servicio || '').replace(/\|/g, ' ').slice(0, 40);
   if (!lista.length) {
     await enviar(sb, canal, negocio.id, contactoId, a, `${texto}\n\nPor ahora no veo espacios libres en los próximos 14 días. Ya le aviso a una persona para buscarte un horario.`, 'agente');
@@ -417,6 +449,7 @@ export async function canalDeContacto(sb: SB, negocioId: string, canal: TipoCana
   const { data: n } = await sb.from('negocios').select('wa_token, phone_number_id, page_token').eq('id', negocioId).single();
   if (!n) return null;
   if (canal === 'whatsapp') return n.wa_token && n.phone_number_id ? canalWhatsapp(n.phone_number_id, n.wa_token) : null;
+  if (canal === 'tiktok') { const c = await cuentaTiktok(sb, negocioId); return c && canalTiktok(c.businessId, c.acceso); }
   return n.page_token ? canalMeta(canal, n.page_token) : null;
 }
 

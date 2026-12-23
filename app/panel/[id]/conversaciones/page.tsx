@@ -10,11 +10,11 @@ const TEMP: Record<string, { nombre: string; color: string; texto: string }> = {
   caliente: { nombre: 'Caliente', color: 'bg-caliente', texto: 'text-red-600' },
 };
 const ETAPAS = ['nuevo', 'conversando', 'interesado', 'negociando', 'ganado', 'perdido'];
-const CANAL: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger' };
+const CANAL: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', tiktok: 'TikTok' };
 const AVATAR = ['bg-indigo-100 text-indigo-700', 'bg-sky-100 text-sky-700', 'bg-emerald-100 text-emerald-700', 'bg-amber-100 text-amber-700', 'bg-rose-100 text-rose-700', 'bg-violet-100 text-violet-700'];
 
 const nombreDe = (k: { nombre: string | null; wa_id: string; canal: string | null }) => k.nombre ?? ((k.canal ?? 'whatsapp') === 'whatsapp' ? '+' + k.wa_id : `Cliente de ${CANAL[k.canal!]}`);
-const iniciales = (s: string) => s.replace('+', '').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+const iniciales = (s: string) => s.replace(/[+@]/g, '').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const colorAvatar = (id: string) => AVATAR[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
 const hora = (f: string) => {
   const d = new Date(f), hoy = new Date();

@@ -28,13 +28,16 @@ export async function POST(req: Request) {
     await registrarVenta(admin(), negocio_id, c.id, valor ?? 0, 'humano');
   }
   if (accion === 'responder' && texto?.trim()) {
-    const canal = await canalDeContacto(admin(), negocio_id, c.canal);
+    const canal = await canalDeContacto(admin(), negocio_id, c.canal).catch(() => null);
     if (!canal) return json({ error: `El canal ${c.canal} no está conectado` }, 400);
     try {
       const id = await canal.texto(c.wa_id, texto);
       await p.sb.from('mensajes').insert({ negocio_id, contacto_id, direccion: 'saliente', autor: 'humano', texto, wa_message_id: id ?? null });
       await p.sb.from('contactos').update({ en_humano: true, asignado_a: yo, ia_pausada_at: new Date().toISOString(), ia_sugerencia: null }).eq('id', c.id);
-    } catch (e) { return json({ error: 'No se pudo enviar. Si pasaron más de 24 horas desde su último mensaje, WhatsApp exige una plantilla aprobada (Instagram y Messenger no permiten escribir).', detalle: (e as Error).message }, 502); }
+    } catch (e) {
+      if (c.canal === 'tiktok') return json({ error: 'TikTok no dejó enviar el mensaje. Solo permite responder en las 48 horas siguientes al último mensaje del cliente, y máximo 10 mensajes si no ha vuelto a escribir.', detalle: (e as Error).message }, 502);
+      return json({ error: 'No se pudo enviar. Si pasaron más de 24 horas desde su último mensaje, WhatsApp exige una plantilla aprobada (Instagram y Messenger no permiten escribir).', detalle: (e as Error).message }, 502);
+    }
   }
   return json({ ok: true });
 }
