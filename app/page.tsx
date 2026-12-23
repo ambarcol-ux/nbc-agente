@@ -150,7 +150,7 @@ export default function Inicio() {
 
       <footer className="border-t border-borde py-10 text-center text-sm text-suave">
         <p className="font-serif text-lg text-texto">Neuro Business Center</p>
-        <p>Villavicencio, Meta · Tratamiento de datos conforme a la Ley 1581 de 2012 · <Link href="/privacidad" className="underline">Política de privacidad</Link></p>
+        <p>Villavicencio, Meta · Tratamiento de datos conforme a la Ley 1581 de 2012 · <Link href="/privacidad" className="underline">Política de privacidad</Link> · <Link href="/terminos" className="underline">Términos de uso</Link></p>
       </footer>
     </main>
   );
