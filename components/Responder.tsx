@@ -7,9 +7,11 @@ export default function Responder({ negocioId, contactoId, sugerencia, iaDisponi
   const [texto, setTexto] = useState('');
   const [error, setError] = useState('');
   const [pensando, setPensando] = useState(false);
-  const [propia, setPropia] = useState<string | null>(null);
+  // Sugerencia pedida con el botón; deja de valer cuando llega otra más nueva del servidor
+  const [propia, setPropia] = useState<{ texto: string; sobre: string | null } | null>(null);
   const r = useRouter();
-  const sug = propia ?? sugerencia ?? null;
+  const delServidor = sugerencia ?? null;
+  const sug = propia && propia.sobre === delServidor ? propia.texto : delServidor;
   const llamar = (cuerpo: Record<string, unknown>) => fetch('/api/conversacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ negocio_id: negocioId, contacto_id: contactoId, ...cuerpo }) });
   return (
     <div className="space-y-2">
@@ -22,7 +24,7 @@ export default function Responder({ negocioId, contactoId, sugerencia, iaDisponi
             <button type="button" disabled={pensando} className="boton boton-linea py-1 text-xs" onClick={async () => {
               setPensando(true); setError('');
               const res = await llamar({ accion: 'sugerir' }); const j = await res.json(); setPensando(false);
-              if (!res.ok) setError(j.error); else setPropia(j.sugerencia);
+              if (!res.ok) setError(j.error); else setPropia({ texto: j.sugerencia, sobre: delServidor });
             }}>Sugerir con IA</button>
           </div>
         </div>

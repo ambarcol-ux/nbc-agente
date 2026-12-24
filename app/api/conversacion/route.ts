@@ -3,6 +3,16 @@ import { admin } from '@/lib/supabase';
 import { canalDeContacto, registrarVenta, sugerir } from '@/lib/procesar';
 import { problemaDeClave } from '@/lib/claude';
 import { DEMO } from '@/lib/demo';
+import { huellaActual } from '@/lib/chats';
+
+// La pantalla de chats pregunta aquí si hay algo nuevo. Solo lee, y con los permisos de quien pregunta.
+export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams;
+  const p = await permiso(q.get('negocio_id'));
+  if (!p) return json({ error: 'Sin permiso' }, 403);
+  const huella = await huellaActual(p.sb, p.negocio.id, { c: q.get('c') ?? undefined, t: q.get('t') ?? undefined, e: q.get('e') ?? undefined });
+  return huella ? json({ huella }) : json({ error: 'No se pudo consultar' }, 503);
+}
 
 // Una persona del negocio responde desde el panel, toma la conversación o se la devuelve al agente.
 export async function POST(req: Request) {

@@ -3,6 +3,9 @@ import { usuario } from '@/lib/supabase';
 import Accion from '@/components/Accion';
 import Responder from '@/components/Responder';
 import Icono from '@/components/Icono';
+import ChatsEnVivo from '@/components/ChatsEnVivo';
+import ListaMensajes from '@/components/ListaMensajes';
+import { consultaContactos, huella } from '@/lib/chats';
 
 const TEMP: Record<string, { nombre: string; color: string; texto: string }> = {
   frio: { nombre: 'Frío', color: 'bg-frio', texto: 'text-blue-600' },
@@ -31,26 +34,27 @@ export default async function Conversaciones({ params, searchParams }: { params:
   const { id } = await params;
   const { c, t, e, q: busca, v } = await searchParams;
   const sb = await usuario();
-  let q = sb.from('contactos').select('id, nombre, wa_id, temperatura, etapa, en_humano, origen, anuncio_titulo, canal, ultimo_mensaje_at').eq('negocio_id', id).order('ultimo_mensaje_at', { ascending: false, nullsFirst: false }).limit(200);
-  if (t) q = q.eq('temperatura', t);
-  if (e) q = q.eq('etapa', e);
-  const { data: todos } = await q;
+  const { data: todos } = await consultaContactos(sb, id, { t, e });
   const contactos = (todos ?? []).filter((k) => !busca || `${k.nombre ?? ''} ${k.wa_id}`.toLowerCase().includes(busca.toLowerCase()));
   const { data: negIa } = await sb.from('negocios').select('ia_modo').eq('id', id).maybeSingle();
   const iaModo = (negIa?.ia_modo ?? 'automatico') as string;
   const sel = c ? (await sb.from('contactos').select('*').eq('id', c).eq('negocio_id', id).single()).data : null;
-  const [{ data: msgs }, { data: ventas }] = sel
+  const [{ data: recientes }, { data: ventas }] = sel
     ? await Promise.all([
-        sb.from('mensajes').select('direccion, autor, tipo, texto, created_at').eq('contacto_id', sel.id).order('created_at').limit(300),
+        sb.from('mensajes').select('id, direccion, autor, tipo, texto, created_at').eq('contacto_id', sel.id).order('created_at', { ascending: false }).limit(300),
         sb.from('ventas').select('valor, por, created_at').eq('contacto_id', sel.id),
       ])
     : [{ data: null }, { data: null }];
+  const msgs = [...(recientes ?? [])].reverse(); // los 300 últimos, del más viejo al más nuevo
+  const ultimo = (recientes?.[0]?.id ?? null) as string | null;
+  const consulta = new URLSearchParams(Object.entries({ negocio_id: id, c, t, e }).filter(([, x]) => x) as [string, string][]).toString();
   const enlace = (extra: Record<string, string | undefined>) => '?' + new URLSearchParams(Object.entries({ t, e, c, q: busca, v, ...extra }).filter(([, x]) => x) as [string, string][]).toString();
   const filtro = (activo: boolean) => `rounded-full px-2.5 py-1 text-xs font-medium ${activo ? 'bg-primario text-white' : 'bg-fondo text-suave hover:text-texto'}`;
   const totalVentas = (ventas ?? []).reduce((s, x) => s + Number(x.valor), 0);
 
   return (
     <div className="tarjeta grid overflow-hidden lg:h-[calc(100vh-9rem)] lg:grid-cols-[320px_1fr]">
+      <ChatsEnVivo consulta={consulta} huella={huella(todos, sel, ultimo)} />
       <aside className="flex min-h-0 flex-col border-b border-borde lg:border-b-0 lg:border-r">
         <div className="space-y-3 border-b border-borde p-4">
           <div className="flex items-center justify-between"><h1 className="text-lg">Clientes</h1><span className="text-xs text-suave">{contactos.length}</span></div>
@@ -125,16 +129,16 @@ export default async function Conversaciones({ params, searchParams }: { params:
               </div>
             ) : (
               <>
-                <div className="flex-1 space-y-2 overflow-y-auto bg-fondo/60 p-5 text-sm">
-                  {msgs?.map((m, i) => (
-                    <div key={i} className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${m.direccion === 'entrante' ? 'rounded-tl-sm bg-tarjeta shadow-sm' : 'ml-auto rounded-tr-sm bg-primario text-white'}`}>
+                <ListaMensajes key={sel.id} ultimo={ultimo}>
+                  {msgs.map((m) => (
+                    <div key={m.id} className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${m.direccion === 'entrante' ? 'rounded-tl-sm bg-tarjeta shadow-sm' : 'ml-auto rounded-tr-sm bg-primario text-white'}`}>
                       {m.tipo === 'audio' && <span className="mr-1">🎤</span>}{m.texto?.replace(/^\[aviso_\w+\] /, '')}
                       <span className={`mt-1 block text-right text-[10px] ${m.direccion === 'entrante' ? 'text-suave' : 'text-white/70'}`}>{m.autor === 'agente' ? 'Agente' : m.autor === 'humano' ? 'Tu equipo' : m.autor === 'cliente' ? '' : m.autor} {hora(m.created_at)}</span>
                     </div>
                   ))}
-                </div>
+                </ListaMensajes>
                 <div className="border-t border-borde p-3"><p className="mb-2 text-xs text-suave">{iaModo === 'apagado' ? 'La IA está apagada en todo el negocio.' : sel.en_humano ? 'La IA no contesta sola en este chat: deja sugerencias y tú decides.' : iaModo === 'sugerir' ? 'Modo solo sugerencias: la IA prepara la respuesta y tú la envías.' : 'La IA contesta sola en este chat. Si escribes tú, se pausa.'}</p>
-                  <Responder negocioId={id} contactoId={sel.id} sugerencia={iaModo === 'apagado' ? null : sel.ia_sugerencia} iaDisponible={iaModo !== 'apagado'} /></div>
+                  <Responder key={sel.id} negocioId={id} contactoId={sel.id} sugerencia={iaModo === 'apagado' ? null : sel.ia_sugerencia} iaDisponible={iaModo !== 'apagado'} /></div>
               </>
             )}
           </>
