@@ -1,4 +1,5 @@
 import { desconectarTiktok } from '@/app/panel/[id]/integraciones/acciones';
+import BotonConfirmar from '@/components/BotonConfirmar';
 
 const AVISO: Record<string, string> = {
   ok: '¡TikTok conectado! Los mensajes nuevos llegan a Conversaciones.',
@@ -13,6 +14,7 @@ const AVISO: Record<string, string> = {
 export default function ConectarTiktok({ negocioId, listo, cuenta, aviso }: { negocioId: string; listo: boolean; cuenta: { usuario: string | null; renovacion_vence_at: string } | null; aviso?: string }) {
   const vence = cuenta && new Date(cuenta.renovacion_vence_at);
   const fecha = vence?.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric' });
+  const vencida = !!vence && vence < new Date();
   return (
     <section className="tarjeta p-6">
       <h2 className="text-2xl">TikTok</h2>
@@ -25,10 +27,10 @@ export default function ConectarTiktok({ negocioId, listo, cuenta, aviso }: { ne
       {!listo && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Falta que TikTok apruebe la app de la plataforma. Esta tarjeta solo la ves tú como administrador; tus clientes la verán cuando se active.</p>}
       {cuenta
         ? <form action={desconectarTiktok.bind(null, negocioId)} className="mt-4 flex flex-wrap items-center gap-3">
-            <span className="chip">Conectado{cuenta.usuario ? ` · @${cuenta.usuario}` : ''}</span>
+            <span className="chip">{vencida ? 'Permiso vencido' : 'Conectado'}{cuenta.usuario ? ` · @${cuenta.usuario}` : ''}</span>
             {listo && <a href={`/api/tiktok/conectar?n=${negocioId}`} className="text-sm underline">Volver a conectar</a>}
-            <button className="text-sm text-suave underline">Desconectar</button>
-            <span className="text-sm text-suave">Hay que volver a conectarla antes del {fecha}.</span>
+            <BotonConfirmar className="text-sm text-suave underline" pregunta="¿Desconectar TikTok? Se borran para siempre los mensajes de TikTok y los nombres de esos contactos. Las ventas y citas se conservan sin nombre.">Desconectar</BotonConfirmar>
+            <span className="text-sm text-suave">{vencida ? `El permiso venció el ${fecha}. Vuelve a conectar la cuenta para seguir respondiendo.` : `Hay que volver a conectarla antes del ${fecha}.`}</span>
           </form>
         : listo
           ? <a href={`/api/tiktok/conectar?n=${negocioId}`} className="boton boton-primario mt-4">Conectar TikTok</a>

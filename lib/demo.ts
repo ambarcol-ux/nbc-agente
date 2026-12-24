@@ -372,6 +372,15 @@ export function clienteDemo(rol: 'cliente' | 'admin' = 'cliente'): any {
   const usuario = { id, email: USUARIOS[id] };
   return {
     from: (tabla: string) => new Consulta(tabla),
+    rpc: async (nombre: string, a: { p_negocio: string }) => {
+      if (nombre === 'nbc_borrar_tiktok') {
+        const t = tablas(), suyos = t.contactos.filter((c) => c.negocio_id === a.p_negocio && c.canal === 'tiktok');
+        const ids = new Set(suyos.map((c) => c.id));
+        t.mensajes = t.mensajes.filter((m) => !ids.has(m.contacto_id));
+        suyos.forEach((c) => Object.assign(c, { wa_id: `borrado:${c.id}`, nombre: 'Cliente de TikTok', notas: null, motivo_humano: null, ia_sugerencia: null }));
+      }
+      return { data: null, error: null };
+    },
     storage: { from: () => ({ upload: async () => ({ data: {}, error: null }) }) },
     auth: {
       getUser: async () => ({ data: { user: usuario }, error: null }),
