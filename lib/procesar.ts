@@ -7,7 +7,7 @@ import { leerAviso, type Aviso } from './tiktok';
 import { cuentaTiktok } from './tiktok-cuenta';
 import { ErrorVoz, hayRespuestaConVoz, textoAVoz, vozATexto, VOZ_FALLIDA, VOZ_SIN_AUTORIZAR } from './voz';
 import { contextoAgente, responder, type Turno } from './agente';
-import { PLANES, type Plan } from './planes';
+import { PLANES, conMensajes, type Plan } from './planes';
 import { costoUsd } from './consumo-ia';
 import { problemaDeClave } from './claude';
 import { libres, reservar, textoCorto, textoHora, type Agenda } from './agenda';
@@ -51,6 +51,7 @@ export async function procesarCambio(valor: { metadata?: { phone_number_id: stri
   if (!valor.messages?.length || !valor.metadata) return;
   const sb = admin();
   const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('phone_number_id', valor.metadata.phone_number_id).maybeSingle<Negocio>();
+  if (negocio && !conMensajes(negocio.plan)) return; // plan "Solo módulos"
   if (!negocio?.wa_token) { console.warn('[webhook] mensaje de un número sin empresa conectada', valor.metadata.phone_number_id); return; }
   const canal = canalWhatsapp(negocio.phone_number_id!, negocio.wa_token);
   const token = negocio.wa_token;
@@ -84,7 +85,7 @@ export async function procesarMeta(objeto: 'page' | 'instagram', entrada: { id: 
   const sb = admin();
   const tipo: TipoCanal = objeto === 'instagram' ? 'instagram' : 'messenger';
   const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq(tipo === 'instagram' ? 'ig_id' : 'fb_page_id', entrada.id).maybeSingle<Negocio>();
-  if (!negocio?.page_token) return;
+  if (!negocio?.page_token || !conMensajes(negocio.plan)) return;
   const canal = canalMeta(tipo, negocio.page_token);
   for (const ev of entrada.messaging) {
     const msg = ev.message;
@@ -122,7 +123,7 @@ export async function procesarTiktok(aviso: Aviso) {
   const { data: cuenta } = await sb.from('tiktok_cuentas').select('negocio_id').eq('business_id', m.businessId).maybeSingle();
   if (!cuenta) { console.warn('[tiktok] mensaje de una cuenta sin empresa conectada'); return; }
   const { data: negocio } = await sb.from('negocios').select(CAMPOS).eq('id', cuenta.negocio_id).maybeSingle<Negocio>();
-  if (!negocio) return;
+  if (!negocio || !conMensajes(negocio.plan)) return;
   // Alguien del negocio contestó desde la app de TikTok: queda en el chat y la IA se pausa, como al escribir desde el panel
   if (m.propio) {
     const { data: c } = await sb.from('contactos').select('id').eq('negocio_id', negocio.id).eq('canal', 'tiktok').eq('wa_id', m.conversacion).maybeSingle();

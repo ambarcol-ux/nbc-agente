@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modulosDe, mensualidad, implementacionModulo } from '../lib/modulos.ts';
+import { PLANES, PLANES_PUBLICOS } from '../lib/planes.ts';
 import { calcularLibres } from '../lib/agenda.ts';
 import { disponibles, aplicarMovimiento } from '../lib/inventario.ts';
 import { llenar, saldo } from '../lib/contratos.ts';
@@ -22,6 +23,18 @@ test('mensualidad: plan + módulos no incluidos + sedes adicionales', () => {
   assert.equal(m.total, 595000);
   assert.equal(implementacionModulo('crece', { modulo: 'agenda', activo: true }), 0);
   assert.equal(implementacionModulo('responde', { modulo: 'agenda', activo: true }), 190000);
+});
+
+test('Solo módulos: cobra únicamente los módulos y deja por fuera los de mensajes', () => {
+  const filas = [{ modulo: 'inventario', activo: true }, { modulo: 'alquiler', activo: true, precio_mensual: 75000, precio_implementacion: 200000 }, { modulo: 'contratos', activo: true }, { modulo: 'remarketing', activo: true }];
+  assert.deepEqual([...modulosDe('modulos', filas)].sort(), ['alquiler', 'contratos', 'inventario']);
+  const m = mensualidad('modulos', filas, 1);
+  assert.deepEqual(m.lineas.map((l) => l.clave), ['inventario', 'alquiler', 'contratos']);
+  assert.equal(m.total, 225000);
+  assert.equal(filas.reduce((s, f) => s + implementacionModulo('modulos', f), 0), 780000);
+  assert.equal(PLANES.modulos.implementacion, 0);
+  assert.equal(PLANES.modulos.usuarios, 4);
+  assert.deepEqual(PLANES_PUBLICOS, ['responde', 'crece']);
 });
 
 test('agenda interna: respeta días, horario y citas ocupadas', () => {

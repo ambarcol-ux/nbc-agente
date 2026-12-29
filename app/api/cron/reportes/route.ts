@@ -13,7 +13,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   if (!cronValido(req)) return json({ error: 'No autorizado' }, 401);
   const sb = admin();
-  const { data: negocios } = await sb.from('negocios').select('id, nombre, plan, phone_number_id, wa_token, humano_whatsapp, meta_ads_cuenta, meta_ads_token, plantilla_reporte').eq('estado', 'activo');
+  const { data: negocios } = await sb.from('negocios').select('id, nombre, plan, phone_number_id, wa_token, humano_whatsapp, meta_ads_cuenta, meta_ads_token, plantilla_reporte').eq('estado', 'activo').neq('plan', 'modulos');
   const { data: mp } = await sb.from('negocio_modulos').select('negocio_id').eq('modulo', 'pauta').eq('activo', true);
   const conPauta = new Set((mp ?? []).map((x) => x.negocio_id));
   const hoy = new Date(); const desde = new Date(hoy.getTime() - 15 * 864e5);

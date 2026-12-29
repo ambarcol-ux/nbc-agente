@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { usuario, sesion } from '@/lib/supabase';
 import Accion from '@/components/Accion';
 import Contestar from '@/components/Contestar';
@@ -5,6 +6,7 @@ import { activar } from '@/app/admin/acciones';
 
 export default async function Pruebas({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const sb = await usuario();
   const s = await sesion();
   const [{ data: n }, { data: pruebas }] = await Promise.all([

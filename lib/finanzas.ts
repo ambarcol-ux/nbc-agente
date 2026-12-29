@@ -2,11 +2,11 @@
 import type { Plan } from './planes';
 
 // Mismos valores de lib/planes.ts (sin importarlos, para poder probar este archivo solo)
-const IMPL: Record<Plan, number> = { responde: 490000, crece: 1000000 };
-const MENS: Record<Plan, number> = { responde: 150000, crece: 300000 };
+const IMPL: Record<Plan, number> = { responde: 490000, crece: 1000000, modulos: 0 };
+const MENS: Record<Plan, number> = { responde: 150000, crece: 300000, modulos: 0 };
 
 /** Costo técnico y de soporte mensual que va primero al aliado tecnológico (IA, voz, mensajes, soporte e infraestructura). */
-export const COSTO_TECNICO: Record<Plan, number> = { responde: 75000, crece: 111000 };
+export const COSTO_TECNICO: Record<Plan, number> = { responde: 75000, crece: 111000, modulos: 0 };
 /** Costo mensual estimado de cada módulo (soporte + infraestructura + IA). Va primero al aliado tecnológico. */
 export const COSTO_MODULO: Record<string, number> = {
   remarketing: 23000, pauta: 20000, pagos: 11000, alertas: 5000, inventario: 23000, agenda: 13000, contratos: 20000, caja: 18000,

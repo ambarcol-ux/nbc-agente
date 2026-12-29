@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { guardia, sedesDe } from '@/lib/guardia';
 import { disponibles, extender, mover, reservasVigentes, type Existencia, type Reserva } from '@/lib/inventario';
-import { pesos } from '@/lib/planes';
+import { conMensajes, pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
 import FotosProducto from '@/components/FotosProducto';
 import { borrarFoto, subirFoto } from './fotos';
@@ -72,7 +72,8 @@ async function estadoReserva(negocioId: string, reservaId: string, estado: strin
 export default async function Inventario({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; fecha?: string }> }) {
   const { id } = await params;
   const { q, fecha } = await searchParams;
-  const { sb, activo } = await guardia(id, 'inventario');
+  const { sb, activo, negocio } = await guardia(id, 'inventario');
+  const ia = conMensajes(negocio?.plan ?? 'responde');
   if (!activo) return <SinModulo negocioId={id} modulo="inventario" />;
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(fecha ?? '') ? fecha! : hoy();
   const [sedes, { data: prods }, { data: ex }, { data: res }, { data: movs }] = await Promise.all([
@@ -92,7 +93,7 @@ export default async function Inventario({ params, searchParams }: { params: Pro
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto"><h1 className="text-3xl">Inventario y disponibilidad</h1><p className="text-sm text-suave">La IA consulta estas existencias antes de ofrecer algo. <Link href={`/catalogo/${id}`} target="_blank" className="underline">Ver catálogo público</Link></p></div>
+        <div className="mr-auto"><h1 className="text-3xl">Inventario y disponibilidad</h1><p className="text-sm text-suave">{ia && 'La IA consulta estas existencias antes de ofrecer algo. '}<Link href={`/catalogo/${id}`} target="_blank" className="underline">Ver catálogo público</Link></p></div>
         <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Buscar" className="campo" /><input type="date" name="fecha" defaultValue={dia} className="campo" /><button className="boton boton-linea">Ver</button></form>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
@@ -116,7 +117,7 @@ export default async function Inventario({ params, searchParams }: { params: Pro
                   <select name="modo" defaultValue={x.modo} className="campo text-xs"><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="servicio">Servicio</option></select>
                   <div className="flex gap-1"><input name="talla" defaultValue={x.talla ?? ''} placeholder="Talla" className="campo text-xs" /><input name="color" defaultValue={x.color ?? ''} placeholder="Color" className="campo text-xs" /><input name="coleccion" defaultValue={x.coleccion ?? ''} placeholder="Colección" className="campo text-xs" /></div>
                   <textarea name="descripcion" defaultValue={x.descripcion ?? ''} placeholder="Descripción" className="campo text-xs" />
-                  <label className="flex gap-1 text-xs"><input type="checkbox" name="publico" defaultChecked={x.publico} />En el catálogo y la IA lo ofrece</label>
+                  <label className="flex gap-1 text-xs"><input type="checkbox" name="publico" defaultChecked={x.publico} />{ia ? 'En el catálogo y la IA lo ofrece' : 'En el catálogo'}</label>
                   <button className="boton boton-linea py-1 text-xs">Guardar</button>
                 </form>
                 <FotosProducto fotos={fotosDe(x)} subir={subirFoto.bind(null, id, x.id)} borrar={borrarFoto.bind(null, id, x.id)} /></details>
@@ -157,7 +158,7 @@ export default async function Inventario({ params, searchParams }: { params: Pro
           <label><span className="etiqueta">Mínimo para avisar</span><input name="stock_minimo" type="number" min={0} className="campo" /></label>
           <label><span className="etiqueta">Cantidad inicial</span><input name="cantidad" type="number" min={0} className="campo" /></label>
           <label><span className="etiqueta">En la sede</span><select name="sede_id" className="campo">{opcionesSede}</select></label>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="publico" defaultChecked />Mostrar en el catálogo y que la IA lo ofrezca</label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="publico" defaultChecked />{ia ? 'Mostrar en el catálogo y que la IA lo ofrezca' : 'Mostrar en el catálogo'}</label>
           <button className="boton boton-primario">Agregar</button>
         </form>
       </div>

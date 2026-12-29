@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { usuario } from '@/lib/supabase';
 import Subir from '@/components/Subir';
 import Accion from '@/components/Accion';
@@ -6,6 +7,7 @@ import CambiosRapidos from '@/components/CambiosRapidos';
 
 export default async function Conocimiento({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const sb = await usuario();
   const [{ data: sinResp }, { data: pendientes }, { data: aprobadas }, { data: kb }, { data: form }] = await Promise.all([
     sb.from('sin_respuesta').select('id, pregunta, created_at').eq('negocio_id', id).is('resuelta_at', null).order('created_at', { ascending: false }),

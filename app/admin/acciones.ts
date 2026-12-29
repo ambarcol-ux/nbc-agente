@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { admin, sesion, usuario } from '@/lib/supabase';
 import { LISTA_MODULOS } from '@/lib/modulos';
+import { PLANES, conMensajes, type Plan } from '@/lib/planes';
 
 async function soloAdmin() {
   const s = await sesion();
@@ -29,7 +30,7 @@ export async function crearNegocio(f: FormData) {
     const userId = await invitarUsuario(correo, clave.length >= 10 ? clave : undefined);
     if (userId) await sb.from('miembros').insert({ user_id: userId, negocio_id: n.id, rol: 'dueno' });
   }
-  await sb.from('alertas').insert({ negocio_id: n.id, tipo: 'cliente_nuevo', detalle: `Cliente nuevo: ${f.get('nombre')} (${f.get('plan')}). Formulario enviado a ${correo || 'sin correo'}.` });
+  await sb.from('alertas').insert({ negocio_id: n.id, tipo: 'cliente_nuevo', detalle: `Cliente nuevo: ${f.get('nombre')} (${PLANES[f.get('plan') as Plan]?.nombre ?? f.get('plan')}). Acceso enviado a ${correo || 'sin correo'}.` });
   redirect(`/panel/${n.id}`);
 }
 
@@ -44,7 +45,10 @@ export async function pausar(f: FormData) {
   await soloAdmin();
   const id = String(f.get('negocio_id'));
   const activo = f.get('activo') === 'true';
-  await (await usuario()).from('negocios').update({ agente_activo: activo, estado: activo ? 'activo' : 'pausado' }).eq('id', id);
+  const sb = await usuario();
+  const { data: n } = await sb.from('negocios').select('plan').eq('id', id).single();
+  // "Solo módulos" no tiene agente: solo cambia el estado, que es lo que empieza o detiene la mensualidad
+  await sb.from('negocios').update({ agente_activo: activo && conMensajes(n?.plan ?? 'responde'), estado: activo ? 'activo' : 'pausado' }).eq('id', id);
   revalidatePath('/admin');
 }
 

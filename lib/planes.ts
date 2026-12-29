@@ -1,14 +1,19 @@
 // Planes comerciales. Precios en pesos colombianos antes de IVA.
-// Solo hay dos planes. Todo lo demás se vende aparte como módulo (lib/modulos.ts).
+// Hay dos planes con mensajes e IA. Todo lo demás se vende aparte como módulo (lib/modulos.ts).
+// "Solo módulos" es la base sin costo para quien no quiere mensajes ni IA: paga únicamente sus módulos y no sale en la página pública.
 import { MARCA } from './marca.ts';
 
-export type Plan = 'responde' | 'crece';
+export type Plan = 'responde' | 'crece' | 'modulos';
+/** Los que se ofrecen en la página pública. */
+export type PlanPublico = Exclude<Plan, 'modulos'>;
 export const IVA = 0.19;
 
 export type Indicador = { clave: string; nombre: string; detalle: string; desde: Plan; modulo?: 'pauta' };
 
 export const PLANES: Record<Plan, {
   nombre: string; para: string; equipo: string;
+  /** false = sin chats, sin IA y sin conexiones con WhatsApp, Instagram o Messenger */
+  mensajes: boolean;
   mensualidad: number; implementacion: number; diasImplementacion: string;
   conversaciones: number; minutosVoz: number; usuarios: number; indicadores: number;
   respuestaSoporte: string; cambiosMes: number; extraConversacion: number;
@@ -17,7 +22,7 @@ export const PLANES: Record<Plan, {
   incluye: string[];
 }> = {
   responde: {
-    nombre: 'Responde', para: 'El CRM con IA para empezar', equipo: 'Para el emprendedor y su equipo pequeño',
+    nombre: 'Responde', para: 'El CRM con IA para empezar', equipo: 'Para el emprendedor y su equipo pequeño', mensajes: true,
     mensualidad: 150000, implementacion: 490000, diasImplementacion: '3 días hábiles',
     conversaciones: 500, minutosVoz: 60, usuarios: 2, indicadores: 4,
     respuestaSoporte: '1 día hábil', cambiosMes: 1, extraConversacion: 250,
@@ -35,7 +40,7 @@ export const PLANES: Record<Plan, {
     ],
   },
   crece: {
-    nombre: 'Crece', para: 'Responde + inventario y agenda', equipo: 'Para el negocio que vende productos o citas',
+    nombre: 'Crece', para: 'Responde + inventario y agenda', equipo: 'Para el negocio que vende productos o citas', mensajes: true,
     mensualidad: 300000, implementacion: 1000000, diasImplementacion: '6 días hábiles',
     conversaciones: 1000, minutosVoz: 120, usuarios: 5, indicadores: 8,
     respuestaSoporte: '4 horas hábiles', cambiosMes: 4, extraConversacion: 200,
@@ -50,7 +55,23 @@ export const PLANES: Record<Plan, {
       'Soporte técnico por WhatsApp (4 horas hábiles) y 4 cambios de información al mes',
     ],
   },
+  modulos: {
+    nombre: 'Solo módulos', para: 'Los módulos, sin mensajes ni IA', equipo: 'Para el negocio que solo quiere organizar su operación', mensajes: false,
+    mensualidad: 0, implementacion: 0, diasImplementacion: 'según los módulos',
+    conversaciones: 0, minutosVoz: 0, usuarios: 4, indicadores: 0,
+    respuestaSoporte: '1 día hábil', cambiosMes: 1, extraConversacion: 0,
+    modulos: [],
+    incluye: [
+      'Los módulos que tengas activos, cada uno con su mensualidad',
+      'Hasta 4 usuarios y una sede',
+      'Soporte técnico por WhatsApp (1 día hábil) y 1 cambio de información al mes',
+    ],
+  },
 };
+
+/** El negocio usa chats, IA y conexiones. Solo es falso en "Solo módulos". */
+export const conMensajes = (plan: string) => PLANES[plan as Plan]?.mensajes ?? true;
+export const PLANES_PUBLICOS = (Object.keys(PLANES) as Plan[]).filter((p): p is PlanPublico => PLANES[p].mensajes);
 
 export const INDICADORES: Indicador[] = [
   { clave: 'primera_respuesta', nombre: 'Tiempo de primera respuesta', detalle: 'Cuántos segundos tarda tu negocio en contestar.', desde: 'responde' },
@@ -67,7 +88,7 @@ export const INDICADORES: Indicador[] = [
   { clave: 'mejor_anuncio', nombre: 'Mejor anuncio', detalle: 'El creativo que más ventas trae, para repetirlo.', desde: 'responde', modulo: 'pauta' },
 ];
 
-const ORDEN: Plan[] = ['responde', 'crece'];
+const ORDEN: Plan[] = ['responde', 'crece']; // "modulos" queda por fuera: no tiene indicadores de chats
 export const incluyePlan = (plan: Plan, desde: Plan) => ORDEN.indexOf(plan) >= ORDEN.indexOf(desde);
 export const conIva = (v: number) => Math.round(v * (1 + IVA));
 export const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-CO');

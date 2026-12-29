@@ -97,6 +97,7 @@ Punto de venta y Asistencia también conversan con los demás: cada venta entra 
 
 ## Supuestos para revisar con NBC
 
+- Plan "Solo módulos" (`modulos`, migración `0015_plan_solo_modulos.sql`): base en $0 para quien no quiere mensajes ni IA. Trae 4 usuarios y una sede, y soporte como Responde. No sale en la página pública y no admite los módulos que dependen de los chats, WhatsApp o la IA (Remarketing, Recordatorios de pago, Pauta, Enlace de pago, Alertas y Marketing con IA). La mensualidad empieza cuando el equipo enciende el servicio en `/admin`. Como en los otros planes, la mora o la pausa no bloquean la entrada a los módulos.
 - Recordatorios de pago todavía no tiene precio de catálogo, así que no sale en la página pública (`aMedida`). Se activa en `/admin/modulos`; sin valor, no se cobra. Costo técnico supuesto: $11.000.
 - Alquiler y Catálogos no tienen precio aprobado: son `aMedida`, no salen en la página pública y el valor se escribe al activarlos en `/admin/modulos`. Costos técnicos supuestos: $20.000 y $11.000. Los dos necesitan Inventario.
 - Alquiler: el contrato base y sus cláusulas (retraso, daños, garantía) los debe revisar el abogado de cada negocio. El IVA del alquiler lo define el contador: la factura queda en borrador sin IVA para revisarla.

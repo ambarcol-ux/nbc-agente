@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { admin, sesion, usuario } from '@/lib/supabase';
 import { modulosNegocio } from '@/lib/api';
 import Link from 'next/link';
@@ -11,6 +12,7 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 export default async function Integraciones({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ google?: string; tiktok?: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const { google, tiktok } = await searchParams;
   const { data: v } = await (await usuario()).from('negocios').select('id, plan').eq('id', id).single();
   if (!v) return null;

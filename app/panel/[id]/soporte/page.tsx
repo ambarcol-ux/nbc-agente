@@ -17,11 +17,11 @@ export default async function Soporte({ params }: { params: Promise<{ id: string
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-4">
         <h1 className="text-3xl">Soporte</h1>
-        <p className="text-suave">Lunes a viernes de 8 a. m. a 6 p. m. Tu plan {p.nombre}: respuesta en {p.respuestaSoporte} y {p.cambiosMes} cambio(s) de información al mes hechos por nosotros. Si el agente deja de responder, lo atendemos en máximo 2 horas hábiles.</p>
+        <p className="text-suave">Lunes a viernes de 8 a. m. a 6 p. m. Tu plan {p.nombre}: respuesta en {p.respuestaSoporte} y {p.cambiosMes} cambio(s) de información al mes hechos por nosotros.{p.mensajes ? ' Si el agente deja de responder, lo atendemos en máximo 2 horas hábiles.' : ''}</p>
         {wa && <a className="boton boton-linea" href={`https://wa.me/${wa}`}>Escribir a soporte por WhatsApp</a>}
-        <AsistenteSoporte negocioId={id} />
+        {p.mensajes && <AsistenteSoporte negocioId={id} />}
         <p className="text-sm text-suave">¿Prefieres un video? Mira el <Link href={`/panel/${id}/ayuda`} className="underline">centro de ayuda</Link>.</p>
-        <NuevoTicket negocioId={id} />
+        <NuevoTicket negocioId={id} mensajes={p.mensajes} />
       </div>
       <div>
         <h2 className="text-2xl">Tus solicitudes</h2>

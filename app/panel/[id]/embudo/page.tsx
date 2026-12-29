@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { permiso } from '@/lib/api';
@@ -18,6 +19,7 @@ async function mover(negocioId: string, contactoId: string, etapa: string) {
 // Embudo de ventas: cada cliente en su etapa, con temperatura, canal y valor
 export default async function Embudo({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const { data } = await (await usuario()).from('contactos').select('id, nombre, wa_id, canal, etapa, temperatura, valor_venta, fecha_cita, ultimo_mensaje_at')
     .eq('negocio_id', id).order('ultimo_mensaje_at', { ascending: false }).limit(600);
   const contactos = data ?? [];
