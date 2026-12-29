@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { admin } from '@/lib/supabase';
 import { modulosNegocio } from '@/lib/api';
-import { disponibles, type Existencia, type Reserva } from '@/lib/inventario';
+import { disponibles, reservasVigentes, type Existencia } from '@/lib/inventario';
 import { pesos } from '@/lib/planes';
 
 const hoy = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -13,10 +13,10 @@ export default async function Catalogo({ params, searchParams }: { params: Promi
   const sb = admin();
   const { data: n } = await sb.from('negocios').select('id, nombre, plan, wa_numero, agencia:agencias(color_primario)').eq('id', id).maybeSingle();
   if (!n || !(await modulosNegocio(sb, id, n.plan)).has('inventario')) notFound();
-  const [{ data: prods }, { data: ex }, { data: res }] = await Promise.all([
+  const [{ data: prods }, { data: ex }, res] = await Promise.all([
     sb.from('productos').select('id, nombre, categoria, descripcion, modo, precio, foto_url').eq('negocio_id', id).eq('activo', true).eq('publico', true).order('nombre'),
     sb.from('existencias').select('producto_id, sede_id, cantidad, en_mantenimiento').eq('negocio_id', id),
-    sb.from('reservas_articulo').select('producto_id, sede_id, desde, hasta, cantidad, estado').eq('negocio_id', id).gte('hasta', hoy()),
+    reservasVigentes(sb, id, hoy()),
   ]);
   const categorias = [...new Set((prods ?? []).map((p) => p.categoria).filter(Boolean))] as string[];
   const lista = (prods ?? []).filter((p) => !c || p.categoria === c);
@@ -28,7 +28,7 @@ export default async function Catalogo({ params, searchParams }: { params: Promi
       {!!categorias.length && <nav className="mt-5 flex flex-wrap gap-2 text-sm"><a href="?" className={`chip ${!c ? 'bg-primario text-white' : ''}`}>Todo</a>{categorias.map((x) => <a key={x} href={`?c=${encodeURIComponent(x)}`} className={`chip ${c === x ? 'bg-primario text-white' : ''}`}>{x}</a>)}</nav>}
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((p) => {
-          const libres = p.modo === 'servicio' ? null : disponibles(p.id, null, (ex ?? []) as Existencia[], (res ?? []) as Reserva[], hoy());
+          const libres = p.modo === 'servicio' ? null : disponibles(p.id, null, (ex ?? []) as Existencia[], res, hoy());
           return (
             <article key={p.id} className="tarjeta overflow-hidden">
               {p.foto_url ? <img src={p.foto_url} alt={p.nombre} className="aspect-[4/3] w-full object-cover" /> : <div className="grid aspect-[4/3] place-items-center bg-primario-suave font-serif text-3xl text-primario-oscuro">{p.nombre[0]}</div>}

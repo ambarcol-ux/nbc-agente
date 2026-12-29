@@ -6,6 +6,7 @@ import { guardia } from '@/lib/guardia';
 import { historial, saldo, type Clausula } from '@/lib/contratos';
 import { registrarEnCaja } from '@/lib/caja';
 import { registrarPago } from '@/lib/lotes-servidor';
+import { registrarPagoAlquiler } from '@/lib/alquiler-servidor';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
 import Imprimir from '@/components/Imprimir';
@@ -19,6 +20,12 @@ async function ventaLote(p: NonNullable<Awaited<ReturnType<typeof conModulo>>>, 
   return (await p.sb.from('ventas_lote').select('id').eq('contrato_id', contratoId).maybeSingle()).data as { id: string } | null;
 }
 
+/** Alquiler que usa este contrato. Su valor, sus pagos y su anulación se manejan desde el alquiler. */
+async function alquilerDe(p: NonNullable<Awaited<ReturnType<typeof conModulo>>>, contratoId: string) {
+  if (!p.modulos.has('alquiler')) return null;
+  return (await p.sb.from('alquileres').select('id').eq('contrato_id', contratoId).maybeSingle()).data as { id: string } | null;
+}
+
 async function editar(negocioId: string, contratoId: string, f: FormData) {
   'use server';
   const p = await conModulo(negocioId, 'contratos');
@@ -28,7 +35,7 @@ async function editar(negocioId: string, contratoId: string, f: FormData) {
   const titulos = f.getAll('titulo').map(String), textos = f.getAll('texto').map(String);
   const clausulas: Clausula[] = titulos.map((t, i) => ({ titulo: t.trim(), texto: (textos[i] ?? '').trim() })).filter((x) => x.titulo || x.texto);
   // En una venta de lote el valor sale del plan de cuotas y no se cambia aquí
-  const lote = await ventaLote(p, contratoId);
+  const lote = await ventaLote(p, contratoId) ?? await alquilerDe(p, contratoId);
   await p.sb.from('contratos').update({ cuerpo: String(f.get('cuerpo')), clausulas, ...(lote ? {} : { valor: Number(f.get('valor')) || 0 }) }).eq('id', contratoId);
   await historial(p.sb, negocioId, contratoId, 'Editado', `${clausulas.length} cláusulas`);
   revalidatePath(ruta(negocioId, contratoId));
@@ -40,7 +47,7 @@ async function estado(negocioId: string, contratoId: string, nuevo: 'enviado' | 
   if (!p) return;
   const { data: c } = await p.sb.from('contratos').select('estado').eq('id', contratoId).eq('negocio_id', negocioId).single();
   if (!c || c.estado === 'firmado' && nuevo !== 'anulado') return;
-  if (nuevo === 'anulado' && await ventaLote(p, contratoId)) return; // se anula desde Lotes, para liberar el lote y sus comisiones
+  if (nuevo === 'anulado' && (await ventaLote(p, contratoId) || await alquilerDe(p, contratoId))) return; // se anula desde Lotes o Alquiler, para liberar lo apartado
   await p.sb.from('contratos').update({ estado: nuevo }).eq('id', contratoId);
   await historial(p.sb, negocioId, contratoId, nuevo === 'enviado' ? 'Enviado a firmar' : nuevo === 'anulado' ? 'Anulado' : 'Vuelve a borrador');
   revalidatePath(ruta(negocioId, contratoId));
@@ -57,6 +64,12 @@ async function abonar(negocioId: string, contratoId: string, f: FormData) {
   const lote = await ventaLote(p, contratoId);
   if (lote) {
     await registrarPago(p.sb, negocioId, p.modulos, lote.id, { valor, metodo, nota: String(f.get('nota') || '') || null });
+    revalidatePath(ruta(negocioId, contratoId));
+    return;
+  }
+  const alquiler = await alquilerDe(p, contratoId);
+  if (alquiler) {
+    await registrarPagoAlquiler(p.sb, negocioId, p.modulos, alquiler.id, { tipo: 'abono', valor, metodo, nota: String(f.get('nota') || '') || null });
     revalidatePath(ruta(negocioId, contratoId));
     return;
   }
@@ -78,6 +91,7 @@ export default async function Contrato({ params }: { params: Promise<{ id: strin
   ]);
   if (!c) notFound();
   const { data: lote } = modulos.has('lotes') ? await sb.from('ventas_lote').select('id').eq('contrato_id', cid).maybeSingle() : { data: null };
+  const { data: alq } = modulos.has('alquiler') ? await sb.from('alquileres').select('id, numero').eq('contrato_id', cid).maybeSingle() : { data: null };
   const editable = c.estado === 'borrador' || c.estado === 'enviado';
   const enlace = `${process.env.NEXT_PUBLIC_SITIO_URL ?? ''}/firmar/${c.token_firma}`;
   const wa = String(c.cliente_telefono ?? '').replace(/\D/g, '');
@@ -88,6 +102,7 @@ export default async function Contrato({ params }: { params: Promise<{ id: strin
         <Link href={`/panel/${id}/contratos`} className="text-sm text-suave">← Contratos</Link>
         <h1 className="mr-auto text-3xl">Contrato {c.numero} · {c.cliente_nombre}</h1>
         {lote && <Link href={`/panel/${id}/lotes/venta/${lote.id}`} className="text-sm underline">Ver venta del lote</Link>}
+        {alq && <Link href={`/panel/${id}/alquiler/${alq.id}`} className="text-sm underline">Ver alquiler {alq.numero}</Link>}
         <span className="chip">{c.estado}</span>
         <Imprimir texto="Descargar PDF" />
       </div>
@@ -98,7 +113,7 @@ export default async function Contrato({ params }: { params: Promise<{ id: strin
             <form action={editar.bind(null, id, cid)} className="no-print tarjeta space-y-3 p-5">
               <h2 className="text-xl">Editar antes de firmar</h2>
               <label className="block"><span className="etiqueta">Texto</span><textarea name="cuerpo" defaultValue={c.cuerpo} rows={8} className="campo text-sm" /></label>
-              {!lote && <label className="block"><span className="etiqueta">Valor total</span><input name="valor" type="number" defaultValue={c.valor} className="campo" /></label>}
+              {!lote && !alq && <label className="block"><span className="etiqueta">Valor total</span><input name="valor" type="number" defaultValue={c.valor} className="campo" /></label>}
               {[...(c.clausulas as Clausula[]), { titulo: '', texto: '' }].map((k, i) => (
                 <div key={i} className="grid gap-1"><input name="titulo" defaultValue={k.titulo} placeholder="Cláusula nueva" className="campo text-sm font-medium" /><textarea name="texto" defaultValue={k.texto} rows={2} className="campo text-sm" /></div>
               ))}
@@ -117,7 +132,7 @@ export default async function Contrato({ params }: { params: Promise<{ id: strin
                 {c.estado === 'enviado' && wa && <a target="_blank" href={`https://wa.me/${wa.length === 10 ? '57' + wa : wa}?text=${encodeURIComponent(`Hola ${c.cliente_nombre}, aquí puedes revisar y firmar tu contrato: ${enlace}`)}`} className="boton boton-primario text-sm">Enviar por WhatsApp</a>}
                 {c.estado === 'enviado' && <Link href={`/firmar/${c.token_firma}`} target="_blank" className="boton boton-linea text-sm">Firmar aquí</Link>}
               </div></>}
-            {c.estado !== 'anulado' && !lote && <form action={estado.bind(null, id, cid, 'anulado')} className="mt-3"><button className="text-xs text-suave underline">Anular contrato</button></form>}
+            {c.estado !== 'anulado' && !lote && !alq && <form action={estado.bind(null, id, cid, 'anulado')} className="mt-3"><button className="text-xs text-suave underline">Anular contrato</button></form>}
           </section>
           <section className="tarjeta p-5">
             <h2 className="text-xl">Abonos</h2>

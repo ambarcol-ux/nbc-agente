@@ -2,9 +2,12 @@ import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { guardia, sedesDe } from '@/lib/guardia';
-import { disponibles, mover, type Existencia, type Reserva } from '@/lib/inventario';
+import { disponibles, extender, mover, reservasVigentes, type Existencia, type Reserva } from '@/lib/inventario';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
+import FotosProducto from '@/components/FotosProducto';
+import { borrarFoto, subirFoto } from './fotos';
+import { fotosDe } from '@/lib/catalogos';
 
 const TIPOS: [string, string][] = [['entrada', 'Entrada'], ['salida', 'Salida'], ['traslado', 'Traslado a otra sede'], ['ajuste', 'Ajuste por conteo'], ['a_mantenimiento', 'Enviar a mantenimiento'], ['de_mantenimiento', 'Regresa de mantenimiento']];
 const hoy = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -18,7 +21,7 @@ async function guardarProducto(negocioId: string, f: FormData) {
   const fila = {
     nombre: String(f.get('nombre') || '').trim(), sku: String(f.get('sku') || '').trim() || null, categoria: String(f.get('categoria') || '') || null,
     descripcion: String(f.get('descripcion') || '') || null, modo: String(f.get('modo') || 'venta'), precio: Number(f.get('precio')) || 0,
-    costo: Number(f.get('costo')) || 0, stock_minimo: Number(f.get('stock_minimo')) || 0, foto_url: String(f.get('foto_url') || '') || null, publico: f.get('publico') === 'on',
+    costo: Number(f.get('costo')) || 0, stock_minimo: Number(f.get('stock_minimo')) || 0, talla: String(f.get('talla') || '').trim() || null, color: String(f.get('color') || '').trim() || null, coleccion: String(f.get('coleccion') || '').trim() || null, publico: f.get('publico') === 'on',
   };
   if (!fila.nombre) return;
   if (id) { await p.sb.from('productos').update(fila).eq('id', id).eq('negocio_id', negocioId); }
@@ -48,11 +51,11 @@ async function reservar(negocioId: string, f: FormData) {
   if (!p) return;
   const r = { producto_id: String(f.get('producto_id')), sede_id: String(f.get('sede_id')), desde: String(f.get('desde')), hasta: String(f.get('hasta') || f.get('desde')), cantidad: Math.max(1, Number(f.get('cantidad')) || 1) };
   if (r.hasta < r.desde) return;
-  const [{ data: ex }, { data: res }] = await Promise.all([
+  const [{ data: ex }, res] = await Promise.all([
     p.sb.from('existencias').select('producto_id, sede_id, cantidad, en_mantenimiento').eq('producto_id', r.producto_id),
-    p.sb.from('reservas_articulo').select('producto_id, sede_id, desde, hasta, cantidad, estado').eq('producto_id', r.producto_id).gte('hasta', r.desde),
+    reservasVigentes(p.sb, negocioId, r.desde, [r.producto_id]),
   ]);
-  if (disponibles(r.producto_id, r.sede_id, (ex ?? []) as Existencia[], (res ?? []) as Reserva[], r.desde, r.hasta) < r.cantidad) throw new Error('No hay unidades libres en esas fechas en esa sede');
+  if (disponibles(r.producto_id, r.sede_id, (ex ?? []) as Existencia[], res, r.desde, r.hasta) < r.cantidad) throw new Error('No hay unidades libres en esas fechas en esa sede');
   await p.sb.from('reservas_articulo').insert({ ...r, negocio_id: negocioId, cliente: String(f.get('cliente') || '') || null });
   revalidatePath(ruta(negocioId));
 }
@@ -61,7 +64,7 @@ async function estadoReserva(negocioId: string, reservaId: string, estado: strin
   'use server';
   const p = await conModulo(negocioId, 'inventario');
   if (!p || !['entregado', 'devuelto', 'cancelado'].includes(estado)) return;
-  await p.sb.from('reservas_articulo').update({ estado }).eq('id', reservaId).eq('negocio_id', negocioId);
+  await p.sb.from('reservas_articulo').update({ estado }).eq('id', reservaId).eq('negocio_id', negocioId).is('alquiler_id', null); // las de un alquiler se mueven desde Alquiler
   revalidatePath(ruta(negocioId));
 }
 
@@ -76,11 +79,11 @@ export default async function Inventario({ params, searchParams }: { params: Pro
     sedesDe(sb, id),
     sb.from('productos').select('*').eq('negocio_id', id).eq('activo', true).order('nombre').limit(500),
     sb.from('existencias').select('producto_id, sede_id, cantidad, en_mantenimiento').eq('negocio_id', id),
-    sb.from('reservas_articulo').select('*, producto:productos(nombre), sede:sedes(nombre)').eq('negocio_id', id).gte('hasta', hoy()).order('desde').limit(200),
+    sb.from('reservas_articulo').select('*, producto:productos(nombre), sede:sedes(nombre)').eq('negocio_id', id).in('estado', ['reservado', 'entregado', 'lavanderia']).order('desde').limit(1000),
     sb.from('movimientos_inventario').select('*, producto:productos(nombre), sede:sedes(nombre)').eq('negocio_id', id).order('created_at', { ascending: false }).limit(25),
   ]);
   const productos = (prods ?? []).filter((x) => !q || `${x.nombre} ${x.sku ?? ''} ${x.categoria ?? ''}`.toLowerCase().includes(q.toLowerCase()));
-  const existencias = (ex ?? []) as Existencia[], reservas = (res ?? []) as (Reserva & { id: string; cliente: string | null; producto: { nombre: string } | null; sede: { nombre: string } | null })[];
+  const existencias = (ex ?? []) as Existencia[], reservas = extender((res ?? []) as (Reserva & { id: string; alquiler_id: string | null; cliente: string | null; producto: { nombre: string } | null; sede: { nombre: string } | null })[], hoy());
   const total = (pid: string, sid?: string) => existencias.filter((e) => e.producto_id === pid && (!sid || e.sede_id === sid)).reduce((s, e) => s + Number(e.cantidad), 0);
   const valorInventario = (prods ?? []).reduce((s, x) => s + total(x.id) * Number(x.costo || 0), 0);
   const bajos = (prods ?? []).filter((x) => x.modo === 'venta' && x.stock_minimo > 0 && total(x.id) <= x.stock_minimo);
@@ -111,12 +114,13 @@ export default async function Inventario({ params, searchParams }: { params: Pro
                   <div className="flex gap-1"><input name="sku" defaultValue={x.sku ?? ''} placeholder="Código" className="campo text-xs" /><input name="categoria" defaultValue={x.categoria ?? ''} placeholder="Categoría" className="campo text-xs" /></div>
                   <div className="flex gap-1"><input name="precio" type="number" defaultValue={x.precio} className="campo text-xs" /><input name="costo" type="number" defaultValue={x.costo} placeholder="Costo" className="campo text-xs" /><input name="stock_minimo" type="number" defaultValue={x.stock_minimo} placeholder="Mín." className="campo text-xs" /></div>
                   <select name="modo" defaultValue={x.modo} className="campo text-xs"><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="servicio">Servicio</option></select>
-                  <input name="foto_url" defaultValue={x.foto_url ?? ''} placeholder="Enlace de la foto" className="campo text-xs" />
+                  <div className="flex gap-1"><input name="talla" defaultValue={x.talla ?? ''} placeholder="Talla" className="campo text-xs" /><input name="color" defaultValue={x.color ?? ''} placeholder="Color" className="campo text-xs" /><input name="coleccion" defaultValue={x.coleccion ?? ''} placeholder="Colección" className="campo text-xs" /></div>
                   <textarea name="descripcion" defaultValue={x.descripcion ?? ''} placeholder="Descripción" className="campo text-xs" />
                   <label className="flex gap-1 text-xs"><input type="checkbox" name="publico" defaultChecked={x.publico} />En el catálogo y la IA lo ofrece</label>
                   <button className="boton boton-linea py-1 text-xs">Guardar</button>
-                </form></details>
-                <p className="text-xs text-suave">{[x.sku, x.categoria, x.modo].filter(Boolean).join(' · ')}</p></td>
+                </form>
+                <FotosProducto fotos={fotosDe(x)} subir={subirFoto.bind(null, id, x.id)} borrar={borrarFoto.bind(null, id, x.id)} /></details>
+                <p className="text-xs text-suave">{[x.sku, x.categoria, x.coleccion, x.talla && `talla ${x.talla}`, x.color, x.modo].filter(Boolean).join(' · ')}</p></td>
               <td>{pesos(Number(x.precio))}</td>
               {sedes.map((s) => {
                 const libres = x.modo === 'servicio' ? null : disponibles(x.id, s.id, existencias, reservas, dia);
@@ -144,6 +148,9 @@ export default async function Inventario({ params, searchParams }: { params: Pro
           <label className="sm:col-span-2"><span className="etiqueta">Nombre</span><input name="nombre" required className="campo" /></label>
           <label><span className="etiqueta">Código</span><input name="sku" className="campo" /></label>
           <label><span className="etiqueta">Categoría</span><input name="categoria" className="campo" /></label>
+          <label><span className="etiqueta">Talla</span><input name="talla" className="campo" /></label>
+          <label><span className="etiqueta">Color</span><input name="color" className="campo" /></label>
+          <label><span className="etiqueta">Colección</span><input name="coleccion" className="campo" /></label>
           <label><span className="etiqueta">Se ofrece en</span><select name="modo" className="campo"><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="servicio">Servicio (sin existencias)</option></select></label>
           <label><span className="etiqueta">Precio</span><input name="precio" type="number" min={0} className="campo" /></label>
           <label><span className="etiqueta">Costo</span><input name="costo" type="number" min={0} className="campo" /></label>
@@ -165,11 +172,11 @@ export default async function Inventario({ params, searchParams }: { params: Pro
           <input name="cliente" placeholder="Cliente" className="campo" />
           <button className="boton boton-primario">Reservar</button>
         </form>
-        <table className="mt-4 w-full text-sm"><tbody>{reservas.filter((r) => ['reservado', 'entregado'].includes(r.estado)).map((r) => (
+        <table className="mt-4 w-full text-sm"><tbody>{reservas.map((r) => (
           <tr key={r.id} className="border-t border-borde"><td className="py-2">{r.producto?.nombre}</td><td>{r.sede?.nombre}</td><td>{r.desde}{r.hasta !== r.desde ? ` → ${r.hasta}` : ''}</td><td>{r.cliente}</td><td><span className="chip">{r.estado}</span></td>
-            <td className="flex gap-2 py-2 text-xs">{r.estado === 'reservado' && <form action={estadoReserva.bind(null, id, r.id, 'entregado')}><button className="underline">Entregado</button></form>}
+            <td className="flex gap-2 py-2 text-xs">{r.alquiler_id ? <Link href={`/panel/${id}/alquiler/${r.alquiler_id}`} className="underline">Ver alquiler</Link> : <>{r.estado === 'reservado' && <form action={estadoReserva.bind(null, id, r.id, 'entregado')}><button className="underline">Entregado</button></form>}
               {r.estado === 'entregado' && <form action={estadoReserva.bind(null, id, r.id, 'devuelto')}><button className="underline">Devuelto</button></form>}
-              <form action={estadoReserva.bind(null, id, r.id, 'cancelado')}><button className="text-suave underline">Cancelar</button></form></td></tr>))}</tbody></table>
+              <form action={estadoReserva.bind(null, id, r.id, 'cancelado')}><button className="text-suave underline">Cancelar</button></form></>}</td></tr>))}</tbody></table>
       </section>
 
       <section className="tarjeta p-5">

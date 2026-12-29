@@ -4,6 +4,21 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type Existencia = { producto_id: string; sede_id: string; cantidad: number; en_mantenimiento: number };
 export type Reserva = { producto_id: string; sede_id: string; desde: string; hasta: string; cantidad: number; estado: string };
 
+const OCUPAN = ['reservado', 'entregado', 'lavanderia'];
+const COLUMNAS = 'producto_id, sede_id, desde, hasta, cantidad, estado';
+
+/** Lo que ya debía volver y no ha vuelto sigue ocupado hasta hoy. */
+export const extender = <T extends Reserva>(r: T[], hoy: string): T[] => r.map((x) => (x.estado !== 'reservado' && x.hasta < hoy ? { ...x, hasta: hoy } : x));
+
+/** Reservas que ocupan artículos desde una fecha, incluidas las que están atrasadas en volver. */
+export async function reservasVigentes(sb: SupabaseClient, negocioId: string, desde: string, productos?: string[]) {
+  const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10), min = desde < hoy ? desde : hoy;
+  const lista = () => { const q = sb.from('reservas_articulo').select(COLUMNAS).eq('negocio_id', negocioId); return productos ? q.in('producto_id', productos) : q; };
+  const [a, b] = await Promise.all([lista().in('estado', OCUPAN).gte('hasta', min).limit(5000), lista().in('estado', ['entregado', 'lavanderia']).lt('hasta', min).limit(1000)]);
+  if (a.error || b.error) throw new Error('No se pudo leer la disponibilidad');
+  return extender([...(a.data ?? []), ...(b.data ?? [])] as Reserva[], hoy);
+}
+
 /** Cruza dos rangos de fechas AAAA-MM-DD (ambos extremos incluidos). */
 export const cruzan = (a1: string, a2: string, b1: string, b2: string) => a1 <= b2 && b1 <= a2;
 
@@ -12,7 +27,7 @@ export function disponibles(productoId: string, sedeId: string | null, existenci
   const ex = existencias.filter((e) => e.producto_id === productoId && (!sedeId || e.sede_id === sedeId));
   const total = ex.reduce((s, e) => s + Number(e.cantidad) - Number(e.en_mantenimiento), 0);
   const ocupado = reservas.filter((r) => r.producto_id === productoId && (!sedeId || r.sede_id === sedeId)
-    && ['reservado', 'entregado'].includes(r.estado) && cruzan(r.desde, r.hasta, desde, hasta)).reduce((s, r) => s + Number(r.cantidad), 0);
+    && OCUPAN.includes(r.estado) && cruzan(r.desde, r.hasta, desde, hasta)).reduce((s, r) => s + Number(r.cantidad), 0);
   return Math.max(0, total - ocupado);
 }
 
@@ -54,14 +69,16 @@ export async function mover(sb: SupabaseClient, negocioId: string, m: { producto
 /** Texto del inventario para la IA: qué hay, a qué precio y cuántas unidades libres hoy. */
 export async function textoInventario(sb: SupabaseClient, negocioId: string) {
   const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
-  const [{ data: p }, { data: ex }, { data: res }] = await Promise.all([
-    sb.from('productos').select('id, nombre, categoria, modo, precio, descripcion').eq('negocio_id', negocioId).eq('activo', true).eq('publico', true).order('nombre').limit(150),
+  const [{ data: p }, { data: ex }, res] = await Promise.all([
+    sb.from('productos').select('id, nombre, categoria, modo, precio, descripcion, talla, color').eq('negocio_id', negocioId).eq('activo', true).eq('publico', true).order('nombre').limit(150),
     sb.from('existencias').select('producto_id, sede_id, cantidad, en_mantenimiento').eq('negocio_id', negocioId),
-    sb.from('reservas_articulo').select('producto_id, sede_id, desde, hasta, cantidad, estado').eq('negocio_id', negocioId).gte('hasta', hoy),
+    reservasVigentes(sb, negocioId, hoy),
   ]);
   if (!p?.length) return '';
   return p.map((x) => {
-    const libres = x.modo === 'servicio' ? null : disponibles(x.id, null, (ex ?? []) as Existencia[], (res ?? []) as Reserva[], hoy);
-    return `- ${x.nombre}${x.categoria ? ` (${x.categoria})` : ''}: $${Number(x.precio).toLocaleString('es-CO')}${x.modo === 'alquiler' ? ' por alquiler' : ''}${libres === null ? '' : libres > 0 ? ` · ${libres} disponibles hoy` : ' · AGOTADO hoy'}${x.descripcion ? ` · ${x.descripcion.slice(0, 120)}` : ''}`;
+    const libres = x.modo === 'servicio' ? null : disponibles(x.id, null, (ex ?? []) as Existencia[], res, hoy);
+    // En alquiler importa la fecha del cliente, no solo hoy: se dicen los días en que no queda ninguna unidad
+    const ocupado = x.modo !== 'alquiler' ? [] : res.filter((r) => r.producto_id === x.id && disponibles(x.id, null, (ex ?? []) as Existencia[], res, r.desde, r.hasta) === 0).map((r) => `${r.desde} a ${r.hasta}`);
+    return `- ${x.nombre}${x.categoria ? ` (${x.categoria})` : ''}${x.talla ? ` · talla ${x.talla}` : ''}${x.color ? ` · ${x.color}` : ''}: $${Number(x.precio).toLocaleString('es-CO')}${x.modo === 'alquiler' ? ' por alquiler' : ''}${libres === null ? '' : libres > 0 ? ` · ${libres} disponibles hoy` : ' · AGOTADO hoy'}${ocupado.length ? ` · ocupado del ${[...new Set(ocupado)].slice(0, 8).join(', ')}` : ''}${x.descripcion ? ` · ${x.descripcion.slice(0, 120)}` : ''}`;
   }).join('\n');
 }
