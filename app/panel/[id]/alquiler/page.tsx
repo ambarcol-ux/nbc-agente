@@ -1,17 +1,22 @@
 import Link from 'next/link';
-import { bloqueo, cuentas, fechasDeEvento, situacion, type Pago } from '@/lib/alquiler';
+import { bloqueo, cuentas, diasDelMes, estadoDia, fechasDeEvento, situacion, type EnCalendario, type EstadoDia, type Pago } from '@/lib/alquiler';
 import { configAlquiler } from '@/lib/alquiler-servidor';
 import { fotosDe } from '@/lib/catalogos';
 import { guardia, sedesDe } from '@/lib/guardia';
 import { disponibles, reservasVigentes, type Existencia } from '@/lib/inventario';
-import { esFecha, hoyBogota, sumarDias } from '@/lib/lotes';
+import { esFecha, hoyBogota, sumarDias, sumarMeses } from '@/lib/lotes';
 import { todas } from '@/lib/lotes-servidor';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
 import * as acc from './acciones';
 
-const PESTANAS = [['', 'Entregas y devoluciones'], ['nuevo', 'Nuevo alquiler'], ['todos', 'Todos'], ['ajustes', 'Ajustes']] as const;
+const PESTANAS = [['', 'Entregas y devoluciones'], ['calendario', 'Calendario'], ['nuevo', 'Nuevo alquiler'], ['todos', 'Todos'], ['ajustes', 'Ajustes']] as const;
 const fechaCorta = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const DIA: Record<EstadoDia, { t: string; c: string }> = {
+  atrasado: { t: 'Atrasado', c: 'bg-red-500 text-white' }, entregado: { t: 'Alquilado', c: 'bg-primario text-white' },
+  reservado: { t: 'Reservado', c: 'bg-primario/35 text-texto' }, preparacion: { t: 'Preparación o lavandería', c: 'bg-tibio/40 text-texto' },
+};
+type Reservada = EnCalendario & { id: string; producto_id: string; sede_id: string; cliente: string | null; cantidad: number; alquiler_id: string | null; alquiler: (EnCalendario['alquiler'] & { numero: number }) | null };
 type Fila = { id: string; numero: number; cliente_nombre: string; cliente_telefono: string | null; ocasion: string | null; fecha_evento: string; entrega: string; devolucion: string; valor: number; garantia: number; multa: number; dano: number; estado: string; arreglos: string | null; arreglos_estado: string; sede_id: string };
 
 function Cifra({ t, v, nota, alerta }: { t: string; v: string | number; nota?: string; alerta?: boolean }) {
@@ -34,6 +39,7 @@ export default async function Alquiler({ params, searchParams }: { params: Promi
       {q.error && <p role="alert" className="tarjeta p-3 text-sm text-red-500">{q.error}</p>}
       {!modulos.has('inventario') && <p className="tarjeta p-3 text-sm">Este módulo necesita <b>Inventario</b> activo. <Link href={`/panel/${id}/modulos`} className="underline">Ver módulos</Link></p>}
       {v === '' && await Agenda()}
+      {v === 'calendario' && await Calendario()}
       {v === 'nuevo' && await Nuevo()}
       {v === 'todos' && await Todos()}
       {v === 'ajustes' && await Ajustes()}
@@ -82,6 +88,62 @@ export default async function Alquiler({ params, searchParams }: { params: Promi
           {!!porDevolver.length && <section className="tarjeta p-5"><h2 className="text-xl">Garantías por devolver</h2><ul className="mt-2 space-y-1 text-sm">{porDevolver.map((a) => <li key={a.id} className="flex justify-between gap-2"><Link href={`/panel/${id}/alquiler/${a.id}`} className="underline">N.º {a.numero} · {a.cliente_nombre}</Link><b>{pesos(a.k.porDevolver)}</b></li>)}</ul></section>}
         </div>
       </div>
+    </>);
+  }
+
+  // Un renglón por artículo y una columna por día: qué está alquilado, a quién y qué queda libre
+  async function Calendario() {
+    const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mes ?? '') ? q.mes! : hoy.slice(0, 7), dias = diasDelMes(mes), ini = dias[0], fin = dias[dias.length - 1];
+    const dia = q.dia && dias.includes(q.dia) ? q.dia : dias.includes(hoy) ? hoy : ini;
+    const sedes = await sedesDe(sb, id), sede = sedes.find((s) => s.id === q.sede)?.id ?? '';
+    const CAMPOS = 'id, producto_id, sede_id, cliente, desde, hasta, cantidad, estado, alquiler_id, alquiler:alquileres(numero, entrega, devolucion, devuelto_el)';
+    const [prods, ex, delMes, tarde] = await Promise.all([
+      todas<{ id: string; nombre: string; sku: string | null; categoria: string | null; talla: string | null; color: string | null }>((a, b) => sb.from('productos').select('id, nombre, sku, categoria, talla, color').eq('negocio_id', id).eq('activo', true).eq('modo', 'alquiler').order('nombre').order('id').range(a, b)),
+      todas<Existencia>((a, b) => sb.from('existencias').select('producto_id, sede_id, cantidad, en_mantenimiento').eq('negocio_id', id).order('producto_id').order('sede_id').range(a, b)),
+      todas<Reservada>((a, b) => sb.from('reservas_articulo').select(CAMPOS).eq('negocio_id', id).in('estado', ['reservado', 'entregado', 'lavanderia', 'devuelto']).lte('desde', fin).gte('hasta', ini).order('desde').order('id').range(a, b)),
+      // Lo que debía volver antes de este mes y sigue por fuera
+      todas<Reservada>((a, b) => sb.from('reservas_articulo').select(CAMPOS).eq('negocio_id', id).in('estado', ['entregado', 'lavanderia']).lt('hasta', ini).order('desde').order('id').range(a, b)),
+    ]);
+    const res = [...delMes, ...tarde].filter((r) => !sede || r.sede_id === sede), t = (q.q ?? '').toLowerCase();
+    const filas = prods.filter((p) => !t || `${p.nombre} ${p.sku ?? ''} ${p.categoria ?? ''} ${p.talla ?? ''} ${p.color ?? ''}`.toLowerCase().includes(t)).map((p) => {
+      const suyas = res.filter((r) => r.producto_id === p.id), hay = ex.filter((e) => e.producto_id === p.id && (!sede || e.sede_id === sede));
+      const celdas = dias.map((d) => {
+        const de = suyas.map((r) => ({ r, e: estadoDia(r, d, hoy) })).filter((x): x is { r: Reservada; e: EstadoDia } => !!x.e);
+        const e = (Object.keys(DIA) as EstadoDia[]).find((k) => de.some((x) => x.e === k));
+        return { d, de, e, ocupadas: de.reduce((s, x) => s + Number(x.r.cantidad), 0) };
+      });
+      return { p, celdas, total: hay.reduce((s, e) => s + Number(e.cantidad) - Number(e.en_mantenimiento), 0), sede: sede || (hay.find((e) => Number(e.cantidad) > 0)?.sede_id ?? ''), usado: celdas.some((c) => c.e) };
+    }).filter((f) => f.usado || f.total > 0).sort((a, b) => Number(b.usado) - Number(a.usado));
+    const vista = filas.slice(0, 100), ese = filas.flatMap((f) => f.celdas.find((c) => c.d === dia)!.de.map((x) => ({ ...x, p: f.p })));
+    const ir = (m: Record<string, string>) => `?${new URLSearchParams({ v: 'calendario', mes, ...(sede ? { sede } : {}), ...(q.q ? { q: q.q } : {}), ...m })}`;
+    const semana = (d: string) => 'DLMMJVS'[new Date(d).getUTCDay()];
+    return (<>
+      <section className="tarjeta p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={ir({ mes: sumarMeses(ini, -1).slice(0, 7) })} aria-label="Mes anterior" className="boton boton-linea px-3">←</Link>
+          <h2 className="min-w-40 text-center text-xl first-letter:uppercase">{new Date(`${ini}T12:00:00Z`).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
+          <Link href={ir({ mes: sumarMeses(ini, 1).slice(0, 7) })} aria-label="Mes siguiente" className="boton boton-linea px-3">→</Link>
+          <form className="flex flex-wrap gap-2 sm:ml-auto"><input type="hidden" name="v" value="calendario" /><input type="hidden" name="mes" value={mes} />
+            {sedes.length > 1 && <select name="sede" defaultValue={sede} aria-label="Sede" className="campo w-52"><option value="">Todas las sedes</option>{sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>}
+            <input name="q" defaultValue={q.q} placeholder="Nombre, talla, color" aria-label="Buscar artículo" className="campo w-48" /><button className="boton boton-linea">Buscar</button></form>
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-suave">{Object.values(DIA).reverse().map((x) => <li key={x.t} className="flex items-center gap-1.5"><span className={`h-3 w-3 rounded ${x.c}`} />{x.t}</li>)}<li>Toca un día libre para alquilar el artículo.</li></ul>
+        {!vista.length ? <p className="mt-4 text-sm text-suave">{q.q || sede ? 'No hay artículos con esa búsqueda.' : 'Aún no hay artículos en alquiler. Cárgalos en Inventario.'}</p> :
+          <div className="mt-3 overflow-x-auto"><table className="w-full border-separate border-spacing-x-0 border-spacing-y-1 text-xs [&_td]:p-0 [&_th]:p-0">
+            <thead><tr><th className="sticky left-0 z-10 min-w-36 bg-tarjeta text-left">Artículo</th>{dias.map((d) => <th key={d} className="min-w-7 text-center"><Link href={ir({ dia: d })} prefetch={false} aria-label={`Ver el ${fechaCorta(d)}`} className={`block rounded-lg py-1 ${d === dia ? 'bg-menu text-white' : d === hoy ? 'text-primario-oscuro underline' : 'text-suave'}`}><span className="block">{semana(d)}</span>{Number(d.slice(8))}</Link></th>)}</tr></thead>
+            <tbody>{vista.map((f) => <tr key={f.p.id}><th scope="row" className="sticky left-0 z-10 max-w-44 bg-tarjeta pr-2! text-left"><span className="block truncate text-sm font-medium">{f.p.nombre}</span><span className="block truncate font-normal text-suave">{[f.p.sku, f.p.talla && `talla ${f.p.talla}`].filter(Boolean).join(' · ')}</span></th>
+              {f.celdas.map((c) => {
+                const libre = f.total - c.ocupadas > 0, uno = c.de[0]?.r, texto = c.e ? `${f.p.nombre}, ${fechaCorta(c.d)}: ${c.de.map((x) => `${DIA[x.e].t.toLowerCase()}${x.r.cliente ? `, ${x.r.cliente}` : ''}`).join('; ')}` : `${f.p.nombre}, libre el ${fechaCorta(c.d)}`;
+                const clase = `grid h-9 w-full place-items-center border-r border-tarjeta ${c.e ? DIA[c.e].c : 'bg-fondo'}`;
+                const cuerpo = c.e && f.total > 1 ? `${c.ocupadas}/${f.total}` : '';
+                const href = c.e ? (c.de.length === 1 && uno?.alquiler_id && !libre ? `/panel/${id}/alquiler/${uno.alquiler_id}` : ir({ dia: c.d })) : libre && c.d >= hoy ? `?${new URLSearchParams({ v: 'nuevo', evento: c.d, sede: f.sede, q: f.p.sku ?? f.p.nombre })}` : '';
+                return <td key={c.d}>{href ? <Link href={href} prefetch={false} title={texto} aria-label={texto} className={`${clase} hover:opacity-75`}>{cuerpo}</Link> : <span title={c.e || libre ? texto : `${f.p.nombre}: sin unidades`} className={clase}>{cuerpo}</span>}</td>;
+              })}</tr>)}</tbody></table></div>}
+        {filas.length > vista.length && <p className="mt-2 text-xs text-suave">Se muestran 100 de {filas.length} artículos. Usa la búsqueda para ver los demás.</p>}
+      </section>
+      <section className="tarjeta p-5"><h2 className="text-xl">Ocupados el {fechaCorta(dia)}</h2>
+        {!ese.length && <p className="mt-1 text-sm text-suave">Todo está libre ese día.</p>}
+        <ul className="mt-2 text-sm">{ese.map((x) => <li key={x.r.id} className="flex flex-wrap items-center gap-2 border-t border-borde py-2"><span className={`rounded-full px-2.5 py-0.5 text-xs ${DIA[x.e].c}`}>{DIA[x.e].t}</span><b>{Number(x.r.cantidad) > 1 ? `${x.r.cantidad} × ` : ''}{x.p.nombre}</b><span className="mr-auto text-suave">{[x.r.cliente, x.r.alquiler ? `del ${fechaCorta(x.r.alquiler.entrega)} al ${fechaCorta(x.r.alquiler.devolucion)}` : `del ${fechaCorta(x.r.desde)} al ${fechaCorta(x.r.hasta)}`].filter(Boolean).join(' · ')}</span>{x.r.alquiler_id && <Link href={`/panel/${id}/alquiler/${x.r.alquiler_id}`} className="underline">Ver alquiler{x.r.alquiler ? ` ${x.r.alquiler.numero}` : ''}</Link>}</li>)}</ul></section>
     </>);
   }
 
