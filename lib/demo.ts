@@ -16,6 +16,9 @@ let sec = 0;
 const uid = () => `d5${String(++sec).padStart(6, '0')}-0000-4000-8000-${String(Date.now() % 1e12).padStart(12, '0')}`;
 const hace = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 
+/** Dibujo de ejemplo de un vestido, para no depender de fotos reales. */
+const vestido = (c: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect width="300" height="400" fill="#f4eff7"/><path d="M118 70q8 26 32 26t32-26l14 8-10 72q-6 20 2 40 40 80 62 160-100 34-200 0 22-80 62-160 8-20 2-40l-10-72z" fill="${c}"/><path d="M114 178q36 12 72 0" stroke="#fff" stroke-width="5" fill="none" opacity=".7"/></svg>`)}`;
+
 function datos(): Record<string, Fila[]> {
   const t: Record<string, Fila[]> = {};
   t.agencias = [{ id: AG, nombre: MARCA.nombre, logo_url: null, color_primario: MARCA.colores.primario, color_secundario: MARCA.colores.oscuro, whatsapp_soporte: '573000000000', fondo_pauta_pct: 10,
@@ -290,6 +293,39 @@ function datos(): Record<string, Fila[]> {
   });
   const ocupados = new Set(t.ventas_lote.map((x) => x.lote_id));
   t.lotes.forEach((l) => t.existencias.push({ producto_id: l.producto_id, sede_id: S5, negocio_id: N4, cantidad: ocupados.has(l.producto_id) ? 0 : 1, en_mantenimiento: 0 }));
+  // Un negocio de alquiler de vestidos: fechas, garantías, lavandería, catálogos y facturación
+  const N5 = 'd1000000-0000-4000-8000-000000000005', S6 = 'd6000000-0000-4000-8000-000000000006', S7 = 'd6000000-0000-4000-8000-000000000007';
+  t.negocios.push({ ...base, id: N5, nombre: 'Casa Violeta Vestidos', sector: 'tienda', plan: 'responde', estado: 'activo', agente_nombre: 'Violeta', agente_activo: true, wa_numero: '+57 313 555 0505', phone_number_id: 'demo5', google_refresh_token: null, pasarela: null, created_at: hace(80 * 1440) });
+  t.miembros.push({ user_id: DUENO, agencia_id: null, negocio_id: N5, rol: 'dueno' });
+  t.negocio_modulos.push(...['inventario', 'alquiler', 'catalogos', 'contratos', 'facturacion', 'caja'].map((m) => ({ negocio_id: N5, modulo: m, activo: true, precio_mensual: null, precio_implementacion: null, desde, created_at: hace(70 * 1440) })));
+  t.sedes.push({ id: S6, negocio_id: N5, nombre: 'Centro', direccion: 'Calle 38 #32-10, Villavicencio', telefono: null, principal: true, activa: true, codigo_marcacion: 'demoqrviole001', created_at: hace(80 * 1440) },
+    { id: S7, negocio_id: N5, nombre: 'Norte', direccion: 'Avenida 40 #15-20, Villavicencio', telefono: null, principal: false, activa: true, codigo_marcacion: 'demoqrviole002', created_at: hace(80 * 1440) });
+  const vid = (i: number) => `db500000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  ([['Vestido Aurora', '15 años', 'Princesas 2027', '8', 'Rosado', '#e79ab5', 380000, S6], ['Vestido Celeste', '15 años', 'Princesas 2027', '10', 'Azul', '#7fa8d9', 420000, S6], ['Vestido Esmeralda', 'Gala', 'Noche', '12', 'Verde', '#3f8f74', 260000, S6], ['Vestido Rubí', 'Gala', 'Noche', '10', 'Rojo', '#b63a4a', 240000, S7],
+    ['Vestido Perla', 'Novia', 'Novias', '8', 'Blanco', '#e8dfd2', 750000, S6], ['Vestido Lavanda', '15 años', 'Princesas 2027', '6', 'Lila', '#a98bd0', 390000, S7], ['Vestido Medianoche', 'Gala', 'Noche', '14', 'Negro', '#33333d', 250000, S7], ['Vestido Champaña', 'Novia', 'Novias', '12', 'Champaña', '#d9bf98', 690000, S6]] as [string, string, string, string, string, string, number, string][])
+    .forEach(([nombre, categoria, coleccion, talla, color, tono, precio, sede], i) => {
+      t.productos.push({ id: vid(i), negocio_id: N5, nombre, sku: `V-${String(i + 1).padStart(3, '0')}`, categoria, coleccion, talla, color, descripcion: 'Corte princesa con cierre ajustable. Incluye ajuste de largo.', modo: 'alquiler', precio, costo: 0, stock_minimo: 0, foto_url: vestido(tono), fotos: [], publico: true, activo: true, created_at: hace(70 * 1440) });
+      t.existencias.push({ producto_id: vid(i), sede_id: sede, negocio_id: N5, cantidad: 1, en_mantenimiento: 0 });
+    });
+  t.alquiler_config = [{ negocio_id: N5, dias_antes: 1, dias_lavanderia: 2, multa_dia: 40000, garantia: 200000, plantilla_id: null }];
+  t.alquileres = []; t.alquiler_pagos = [];
+  // [vestido, cliente, evento (días desde hoy), estado, abono, garantía recibida, arreglos]
+  ([[0, 'Mariana Torres', 1, 'reservado', 380000, 0, null], [2, 'Lucía Barrera', -3, 'entregado', 260000, 200000, null], [4, 'Paola Quintero', 9, 'reservado', 400000, 0, 'Subir el ruedo 3 cm'], [5, 'Camila Rincón', -4, 'devuelto', 390000, 200000, null], [3, 'Sandra Vélez', 0, 'entregado', 240000, 200000, null]] as [number, string, number, string, number, number, string | null][])
+    .forEach(([i, cliente, ev, estado, abono, garantia, arreglos], k) => {
+      const aid = `df000000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`, x = t.productos.find((y) => y.id === vid(i))!, sede = t.existencias.find((e) => e.producto_id === vid(i))!.sede_id;
+      t.alquileres.push({ id: aid, negocio_id: N5, numero: k + 1, sede_id: sede, contacto_id: null, contrato_id: null, cliente_nombre: cliente, cliente_documento: `11212233${k}4`, cliente_telefono: `573135550${600 + k}`, cliente_correo: 'cliente@example.com', ocasion: x.categoria, fecha_evento: dia(ev), entrega: dia(ev - 1), devolucion: dia(ev + 1), valor: x.precio, garantia: 200000, medidas: null, arreglos, arreglos_estado: arreglos ? 'pendiente' : 'ninguno', nota: null, estado,
+        entregado_at: estado === 'reservado' ? null : hace((1 - ev) * 1440), recibe_nombre: estado === 'reservado' ? null : cliente, recibe_documento: null, entrega_nota: null, entrega_firma: null, devuelto_el: estado === 'devuelto' ? dia(ev + 1) : null, devolucion_nota: null, multa: 0, dano: 0, motivo_cancelacion: null, created_at: hace(12 * 1440) });
+      t.reservas_articulo.push({ id: uid(), negocio_id: N5, producto_id: x.id, sede_id: sede, contacto_id: null, cliente, desde: dia(ev - 2), hasta: dia(ev + 3), cantidad: 1, precio: x.precio, estado: estado === 'devuelto' ? 'lavanderia' : estado, contrato_id: null, alquiler_id: aid, created_at: hace(12 * 1440) });
+      t.alquiler_pagos.push({ id: uid(), negocio_id: N5, alquiler_id: aid, tipo: 'abono', valor: abono, metodo: 'transferencia', fecha: dia(-12), nota: null, created_at: hace(12 * 1440) });
+      if (garantia) t.alquiler_pagos.push({ id: uid(), negocio_id: N5, alquiler_id: aid, tipo: 'garantia', valor: garantia, metodo: 'efectivo', fecha: dia(ev - 1), nota: null, created_at: hace(1440) });
+    });
+  t.catalogos = [{ id: uid(), negocio_id: N5, token: 'demoquince01', nombre: 'Vestidos de 15 años', descripcion: 'Colección Princesas 2027', categorias: ['15 años'], colecciones: [], modo: 'alquiler', sede_id: null, con_precios: true, activo: true, created_at: hace(30 * 1440) },
+    { id: uid(), negocio_id: N5, token: 'demogala0002', nombre: 'Gala y novias', descripcion: 'Precios en la asesoría', categorias: ['Gala', 'Novia'], colecciones: [], modo: null, sede_id: null, con_precios: false, activo: true, created_at: hace(20 * 1440) }];
+  t.matias_config = [{ negocio_id: N5, activo: true, ambiente: 'pruebas', token: null, token_vence: null, empresa_uuid: null, resolucion: '18760000001', prefijo: 'FE', desde: 1, hasta: 1000, siguiente: 2, resolucion_vence: dia(300), nota_resolucion: null, nota_prefijo: 'NC', nota_siguiente: 1, certificado_vence: dia(20), cupo_mes: 50 }];
+  const F1 = uid(), linea = (i: number) => [{ codigo: t.productos.find((y) => y.id === vid(i))!.sku, descripcion: `Alquiler ${t.productos.find((y) => y.id === vid(i))!.nombre}`, cantidad: 1, precio: t.productos.find((y) => y.id === vid(i))!.precio, iva: false }];
+  t.matias_envios = [{ documento_id: F1, negocio_id: N5, nota: false, prefijo: 'FE', consecutivo: 1, created_at: hace(30) }];
+  t.documentos_electronicos.push({ id: F1, negocio_id: N5, tipo: 'factura', proveedor: 'matias', tercero_tipo: 'cedula', contrato_id: null, alquiler_id: 'df000000-0000-4000-8000-000000000004', referencia_id: null, tercero_nombre: 'Camila Rincón', tercero_documento: '1121223334', tercero_correo: 'cliente@example.com', items: linea(5), total: 390000, estado: 'aceptado', siigo_id: null, numero: 'FE1', cufe: 'ejemplo-sin-validez', pdf_url: null, qr_url: null, error: null, enviado_at: hace(30), created_at: hace(40) },
+    { id: uid(), negocio_id: N5, tipo: 'factura', proveedor: 'siigo', tercero_tipo: 'cedula', contrato_id: null, alquiler_id: 'df000000-0000-4000-8000-000000000001', referencia_id: null, tercero_nombre: 'Mariana Torres', tercero_documento: '1121223304', tercero_correo: 'cliente@example.com', items: linea(0), total: 380000, estado: 'borrador', siigo_id: null, numero: null, cufe: null, pdf_url: null, qr_url: null, error: null, enviado_at: null, created_at: hace(10) });
   return t;
 }
 
@@ -381,7 +417,7 @@ export function clienteDemo(rol: 'cliente' | 'admin' = 'cliente'): any {
       }
       return { data: null, error: null };
     },
-    storage: { from: () => ({ upload: async () => ({ data: {}, error: null }) }) },
+    storage: { from: () => ({ upload: async () => ({ data: {}, error: null }), remove: async () => ({ data: [], error: null }), getPublicUrl: () => ({ data: { publicUrl: vestido('#c9a0c9') } }) }) },
     auth: {
       getUser: async () => ({ data: { user: usuario }, error: null }),
       signOut: async () => ({ error: null }),

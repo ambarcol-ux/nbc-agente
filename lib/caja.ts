@@ -13,6 +13,7 @@ export function efectivoEsperado(movs: Movimiento[], fecha: string, sedeId?: str
 export function estadoResultados(movs: Movimiento[]) {
   const ingresos: Record<string, number> = {}, gastos: Record<string, number> = {};
   for (const m of movs) {
+    if (m.categoria === 'Garantías') continue; // plata del cliente: entra y sale de caja, pero no es ingreso ni gasto
     if (m.tipo === 'ingreso') ingresos[m.categoria] = (ingresos[m.categoria] ?? 0) + Number(m.valor);
     if (m.tipo === 'gasto') gastos[m.categoria] = (gastos[m.categoria] ?? 0) + Number(m.valor);
   }
