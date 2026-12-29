@@ -26,7 +26,7 @@ test('extras 50/50 y comisión de referidos', () => {
 });
 
 test('los valores por defecto del reparto son los de los planes', () => {
-  for (const p of ['responde', 'crece'] as const) {
+  for (const p of ['responde', 'crece', 'modulos'] as const) {
     const i = repartoImplementacion(p), m = repartoMensualidad(p, undefined, 0);
     assert.equal(i.tecnologia + i.nbc, PLANES[p].implementacion);
     assert.ok(Math.abs(m.tecnologia + m.nbc - PLANES[p].mensualidad) <= 1);

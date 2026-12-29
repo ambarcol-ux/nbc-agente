@@ -1,7 +1,7 @@
 // Módulos que el negocio agrega encima de su plan. Precios en pesos antes de IVA.
 // Cada módulo se activa por negocio (tabla negocio_modulos) y todos sus datos llevan negocio_id: es multiempresa.
 import type { Plan } from './planes.ts';
-import { PLANES } from './planes.ts';
+import { PLANES, conMensajes } from './planes.ts';
 
 export type Modulo =
   | 'pos' | 'asistencia' | 'lotes' | 'cobranza' | 'alquiler' | 'catalogos'
@@ -51,6 +51,10 @@ export const esModulo = (m: string): m is Modulo => m in MODULOS;
 /** Sede adicional (la primera viene con el plan). */
 export const SEDE_ADICIONAL = 50000;
 
+/** Módulos que viven en los chats, la IA o la conexión de WhatsApp: no sirven en el plan "Solo módulos". */
+const DE_MENSAJES: Modulo[] = ['remarketing', 'cobranza', 'pauta', 'pagos', 'alertas', 'marketing'];
+export const sirveEnPlan = (plan: Plan, m: Modulo) => conMensajes(plan) || !DE_MENSAJES.includes(m);
+
 export const incluidoEnPlan = (plan: Plan, m: Modulo) => (PLANES[plan]?.modulos ?? []).includes(m);
 
 type Activo = { modulo: string; activo: boolean; precio_mensual?: number | null; precio_implementacion?: number | null };
@@ -58,15 +62,16 @@ type Activo = { modulo: string; activo: boolean; precio_mensual?: number | null;
 /** Módulos que el negocio puede usar: los del plan más los activados. */
 export function modulosDe(plan: Plan, filas: Activo[]): Set<Modulo> {
   const s = new Set<Modulo>((PLANES[plan]?.modulos ?? []) as Modulo[]);
-  for (const f of filas) if (f.activo && esModulo(f.modulo)) s.add(f.modulo);
+  for (const f of filas) if (f.activo && esModulo(f.modulo) && sirveEnPlan(plan, f.modulo)) s.add(f.modulo);
   return s;
 }
 
 /** Mensualidad del mes: plan + módulos que no vienen en el plan + sedes adicionales. */
 export function mensualidad(plan: Plan, filas: Activo[], sedes: number) {
-  const lineas: { clave: string; concepto: string; valor: number }[] = [{ clave: 'plan', concepto: `Plan ${PLANES[plan].nombre}`, valor: PLANES[plan].mensualidad }];
+  const lineas: { clave: string; concepto: string; valor: number }[] = [];
+  if (PLANES[plan].mensualidad > 0) lineas.push({ clave: 'plan', concepto: `Plan ${PLANES[plan].nombre}`, valor: PLANES[plan].mensualidad });
   for (const f of filas) {
-    if (!f.activo || !esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo)) continue;
+    if (!f.activo || !esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo) || !sirveEnPlan(plan, f.modulo)) continue;
     const valor = f.precio_mensual ?? MODULOS[f.modulo].mensual ?? 0; // producción a la medida: precio cotizado
     if (valor > 0) lineas.push({ clave: f.modulo, concepto: `Módulo ${MODULOS[f.modulo].nombre}`, valor });
   }
@@ -77,6 +82,6 @@ export function mensualidad(plan: Plan, filas: Activo[], sedes: number) {
 
 /** Valor de implementación de un módulo (0 si viene en el plan). */
 export function implementacionModulo(plan: Plan, f: Activo) {
-  if (!esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo)) return 0;
+  if (!esModulo(f.modulo) || incluidoEnPlan(plan, f.modulo) || !sirveEnPlan(plan, f.modulo)) return 0;
   return f.precio_implementacion ?? MODULOS[f.modulo].implementacion ?? 0;
 }

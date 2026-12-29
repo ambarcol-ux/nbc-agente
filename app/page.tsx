@@ -3,10 +3,10 @@ import { MARCA } from '@/lib/marca';
 import { DEMO } from '@/lib/demo';
 import Link from 'next/link';
 import Autodiagnostico from '@/components/Autodiagnostico';
-import { PLANES, INDICADORES, conIva, pesos, type Plan } from '@/lib/planes';
+import { PLANES, PLANES_PUBLICOS, INDICADORES, conIva, pesos, type PlanPublico } from '@/lib/planes';
 import { MODULOS, MODULOS_CATALOGO, SEDE_ADICIONAL } from '@/lib/modulos';
 
-const COSTOS: Record<Plan, { filas: [string, string][]; nota: string }> = {
+const COSTOS: Record<PlanPublico, { filas: [string, string][]; nota: string }> = {
   responde: { filas: [['Mensajes de WhatsApp a Meta', '$0 a $10.000/mes'], ['Conversaciones extra', '$250 c/u']], nota: 'Normalmente, menos de $10.000 al mes.' },
   crece: { filas: [['Mensajes de WhatsApp a Meta, incluidos recordatorios de citas', '$10.000 a $30.000/mes'], ['Conversaciones extra', '$200 c/u']], nota: 'Normalmente, entre $10.000 y $30.000 al mes.' },
 };
@@ -20,7 +20,7 @@ const PASOS = [
 ];
 
 export default function Inicio() {
-  const planes = Object.entries(PLANES) as [Plan, (typeof PLANES)[Plan]][];
+  const planes = PLANES_PUBLICOS.map((p) => [p, PLANES[p]] as const);
   return (
     <main>
       <header className="sticky top-0 z-10 border-b border-borde bg-fondo/90 backdrop-blur">

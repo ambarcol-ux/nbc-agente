@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { permiso, modulosNegocio } from '@/lib/api';
 import { usuario } from '@/lib/supabase';
-import { LISTA_MODULOS, MODULOS, SEDE_ADICIONAL, incluidoEnPlan, esModulo, type Modulo } from '@/lib/modulos';
+import { LISTA_MODULOS, MODULOS, SEDE_ADICIONAL, incluidoEnPlan, esModulo, sirveEnPlan, type Modulo } from '@/lib/modulos';
 import { PLANES, conIva, pesos, type Plan } from '@/lib/planes';
 import Icono from '@/components/Icono';
 
@@ -37,13 +37,13 @@ export default async function Modulos({ params }: { params: Promise<{ id: string
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl">Módulos</h1>
-        <p className="mt-2 max-w-3xl text-sm text-suave">Tu plan {PLANES[plan].nombre} es la base: la IA atiende y el CRM guarda a cada cliente. Agrega solo los módulos que necesitas; cada uno trabaja con los mismos clientes, sedes y equipo, y la IA usa su información para responder. Precios antes de IVA: {pesos(50000)} o {pesos(75000)} al mes, más una implementación corta. Sede adicional: {pesos(SEDE_ADICIONAL)}/mes.</p>
+        <p className="mt-2 max-w-3xl text-sm text-suave">{PLANES[plan].mensajes ? `Tu plan ${PLANES[plan].nombre} es la base: la IA atiende y el CRM guarda a cada cliente. Agrega solo los módulos que necesitas; cada uno trabaja con los mismos clientes, sedes y equipo, y la IA usa su información para responder.` : 'Pagas solo los módulos que tengas activos. Todos trabajan con las mismas sedes y el mismo equipo.'} Precios antes de IVA: {pesos(50000)} o {pesos(75000)} al mes, más una implementación corta. Sede adicional: {pesos(SEDE_ADICIONAL)}/mes.</p>
       </div>
       {GRUPOS.map((g) => (
         <section key={g}>
           <h2 className="mb-3 text-xl">{g}</h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g && (!MODULOS[m].aMedida || activos.has(m))).map((m) => {
+            {LISTA_MODULOS.filter((m) => MODULOS[m].grupo === g && sirveEnPlan(plan, m) && (!MODULOS[m].aMedida || activos.has(m))).map((m) => {
               const info = MODULOS[m], activo = activos.has(m), enPlan = incluidoEnPlan(plan, m);
               return (
                 <article key={m} className="tarjeta flex flex-col p-5">

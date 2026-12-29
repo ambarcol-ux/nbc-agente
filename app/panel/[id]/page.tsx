@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { usuario } from '@/lib/supabase';
 import { calcular } from '@/lib/indicadores';
 import { modulosNegocio } from '@/lib/api';
-import { INDICADORES, incluyePlan, PLANES, type Plan } from '@/lib/planes';
+import { MODULOS } from '@/lib/modulos';
+import { INDICADORES, conMensajes, incluyePlan, PLANES, type Plan } from '@/lib/planes';
 import { avance, type Datos } from '@/lib/formulario';
 import Icono from '@/components/Icono';
 import { Area, Dona, Horas } from '@/components/Graficas';
@@ -13,6 +14,7 @@ export default async function Tablero({ params, searchParams }: { params: Promis
   const sb = await usuario();
   const { data: n } = await sb.from('negocios').select('plan, estado, agente_activo, wa_numero').eq('id', id).single();
   const plan = n!.plan as Plan;
+  if (!conMensajes(plan)) return <InicioModulos id={id} plan={plan} />;
   const hasta = new Date(), desde = new Date(hasta.getTime() - dias * 864e5);
   const [ind, { data: form }, { count: sinResp }, { data: alertas }, { data: consumo }] = await Promise.all([
     calcular(sb, id, plan, desde, hasta),
@@ -97,6 +99,26 @@ export default async function Tablero({ params, searchParams }: { params: Promis
         </ul>
       </section>
       {bloqueados.length > 0 && <p className="rounded-xl bg-primario-suave p-4 text-sm text-primario-oscuro">Con Crece o el módulo de pauta también verías: {bloqueados.map((b) => b.nombre).join(", ")}. <Link href={`/panel/${id}/modulos`} className="font-semibold underline">Ver módulos</Link></p>}
+    </div>
+  );
+}
+
+/** Inicio del plan "Solo módulos": acceso a cada módulo, sin indicadores de chats. */
+async function InicioModulos({ id, plan }: { id: string; plan: Plan }) {
+  const sb = await usuario();
+  const modulos = [...await modulosNegocio(sb, id, plan)].filter((m) => MODULOS[m].ruta);
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-2xl">Tus módulos</h1><p className="text-sm text-suave">Entra a cada uno para trabajar.</p></div>
+      {!modulos.length && <p className="tarjeta p-5 text-sm text-suave">Aún no tienes módulos activos. Estamos preparando tu cuenta; si necesitas algo, escríbenos por <Link href={`/panel/${id}/soporte`} className="underline">soporte</Link>.</p>}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {modulos.map((m) => (
+          <Link key={m} href={`/panel/${id}/${MODULOS[m].ruta}`} className="tarjeta flex items-start gap-3 p-5 hover:border-primario">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primario-suave text-primario-oscuro"><Icono n={MODULOS[m].icono} className="h-5 w-5" /></span>
+            <span><span className="block font-medium">{MODULOS[m].nombre.replace(/ \(.*\)$/, '')}</span><span className="mt-1 block text-sm text-suave">{MODULOS[m].incluye}.</span></span>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

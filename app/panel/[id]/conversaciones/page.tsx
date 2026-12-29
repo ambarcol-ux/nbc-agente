@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import Link from 'next/link';
 import { usuario } from '@/lib/supabase';
 import Accion from '@/components/Accion';
@@ -32,6 +33,7 @@ function Avatar({ id, nombre, grande }: { id: string; nombre: string; grande?: b
 
 export default async function Conversaciones({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string; t?: string; e?: string; q?: string; v?: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const { c, t, e, q: busca, v } = await searchParams;
   const sb = await usuario();
   const { data: todos } = await consultaContactos(sb, id, { t, e });

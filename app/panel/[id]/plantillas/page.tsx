@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import Link from 'next/link';
 import NuevaPlantilla from '@/components/NuevaPlantilla';
 import Refrescar from '@/components/Refrescar';
@@ -20,6 +21,7 @@ async function traer(id: string): Promise<{ conectado: boolean; lista: Plantilla
 // Plantillas de WhatsApp: se crean aquí y el estado se lee de Meta cada vez
 export default async function Plantillas({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const { conectado, lista, error } = await traer(id);
   return (
     <div className="space-y-6">

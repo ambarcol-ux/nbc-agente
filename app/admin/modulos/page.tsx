@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { usuario } from '@/lib/supabase';
-import { LISTA_MODULOS, MODULOS, incluidoEnPlan, mensualidad } from '@/lib/modulos';
+import { LISTA_MODULOS, MODULOS, incluidoEnPlan, mensualidad, sirveEnPlan } from '@/lib/modulos';
 import { PLANES, pesos, type Plan } from '@/lib/planes';
 import { guardarModulos } from '../acciones';
 
@@ -37,7 +37,7 @@ export default async function ModulosAdmin() {
               <span className="ml-auto text-sm">Mensualidad: <b>{pesos(men.total)}</b> + IVA</span>
             </div>
             <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-              {LISTA_MODULOS.map((m) => {
+              {LISTA_MODULOS.filter((m) => sirveEnPlan(plan, m)).map((m) => {
                 const f = mods.find((x) => x.modulo === m), enPlan = incluidoEnPlan(plan, m);
                 return (
                   <label key={m} className={`flex items-center gap-2 rounded-lg border p-2 ${pedido.has(m) ? 'border-primario' : 'border-borde'}`}>

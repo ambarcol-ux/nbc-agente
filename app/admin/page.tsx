@@ -33,6 +33,7 @@ export default async function Clientes() {
           <tbody>
             {negocios?.map((n) => {
               const p = PLANES[n.plan as Plan];
+              const encendido = p.mensajes ? n.agente_activo : n.estado === 'activo';
               const conv = uso(n.id, 'conversacion');
               const escuchaMin = uso(n.id, 'voz_stt_seg') / 60, hablaMin = uso(n.id, 'voz_tts_car') / 900;
               const vozMin = escuchaMin + hablaMin;
@@ -40,14 +41,14 @@ export default async function Clientes() {
               const extra = Math.max(0, conv - p.conversaciones) * p.extraConversacion;
               return (
                 <tr key={n.id} className="border-t border-borde align-top">
-                  <td className="py-3"><Link href={`/panel/${n.id}`} className="font-medium">{n.nombre}</Link><p className="text-xs text-suave">{n.wa_numero ?? 'sin WhatsApp'}{n.ultimo_mensaje_at ? ` · último mensaje ${new Date(n.ultimo_mensaje_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}` : ''}</p></td>
+                  <td className="py-3"><Link href={`/panel/${n.id}`} className="font-medium">{n.nombre}</Link><p className="text-xs text-suave">{p.mensajes ? n.wa_numero ?? 'sin WhatsApp' : 'sin mensajes ni IA'}{n.ultimo_mensaje_at ? ` · último mensaje ${new Date(n.ultimo_mensaje_at).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}` : ''}</p></td>
                   <td>{p.nombre}</td>
                   <td><span className="chip">{n.estado}</span></td>
-                  <td>{conv} / {p.conversaciones}{extra > 0 && <p className="text-xs text-primario-oscuro">Extra a cobrar: {pesos(extra)}</p>}</td>
-                  <td>{vozMin.toFixed(1)} / {p.minutosVoz}</td>
+                  <td>{p.mensajes ? `${conv} / ${p.conversaciones}` : '—'}{extra > 0 && <p className="text-xs text-primario-oscuro">Extra a cobrar: {pesos(extra)}</p>}</td>
+                  <td>{p.mensajes ? `${vozMin.toFixed(1)} / ${p.minutosVoz}` : '—'}</td>
                   <td>{pesos(costo)}</td>
                   <td className="space-y-2">
-                    <form action={pausar}><input type="hidden" name="negocio_id" value={n.id} /><input type="hidden" name="activo" value={String(!n.agente_activo)} /><button className="boton boton-linea py-1 text-xs">{n.agente_activo ? 'Pausar agente' : 'Encender agente'}</button></form>
+                    <form action={pausar}><input type="hidden" name="negocio_id" value={n.id} /><input type="hidden" name="activo" value={String(!encendido)} /><button className="boton boton-linea py-1 text-xs">{encendido ? 'Pausar' : 'Encender'} {p.mensajes ? 'agente' : 'servicio'}</button></form>
                     <details><summary className="cursor-pointer text-xs text-suave">Ajustes</summary>
                       <form action={guardarNegocio} className="mt-2 w-64 space-y-2">
                         <input type="hidden" name="negocio_id" value={n.id} />

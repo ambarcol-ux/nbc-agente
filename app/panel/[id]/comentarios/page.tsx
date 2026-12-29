@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import Link from 'next/link';
 import AccionesComentario from '@/components/Comentario';
 import Icono from '@/components/Icono';
@@ -31,6 +32,7 @@ const fecha = (f: string) => new Date(f).toLocaleString('es-CO', { timeZone: 'Am
 // Comentarios de Instagram: se leen de Meta cada vez que se abre la página
 export default async function Comentarios({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ p?: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const d = await traer(id, (await searchParams).p);
   return (
     <div className="space-y-6">

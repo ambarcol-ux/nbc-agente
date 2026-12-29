@@ -1,4 +1,4 @@
-import { guardia } from '@/lib/guardia';
+import { guardia, exigeMensajes } from '@/lib/guardia';
 import { PREGUNTAS_JEFE } from '@/lib/asistente-consultas';
 import SinModulo from '@/components/SinModulo';
 import AsistenteJefe from '@/components/AsistenteJefe';
@@ -6,6 +6,7 @@ import AsistenteJefe from '@/components/AsistenteJefe';
 // Asistente del jefe: preguntas en sus palabras sobre lotes, ventas, pagos y vendedores
 export default async function Asistente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const { activo } = await guardia(id, 'lotes');
   if (!activo) return <SinModulo negocioId={id} modulo="lotes" />;
   return (

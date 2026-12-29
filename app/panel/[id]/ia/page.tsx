@@ -1,3 +1,4 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { MARCA } from '@/lib/marca';
 import Link from 'next/link';
 import { admin, sesion, usuario } from '@/lib/supabase';
@@ -7,6 +8,7 @@ const TRM = Number(process.env.COSTO_TRM ?? 4000);
 
 export default async function PaginaIA({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const sb = await usuario();
   const s = await sesion();
   const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();

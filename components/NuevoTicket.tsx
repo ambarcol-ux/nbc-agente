@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-export default function NuevoTicket({ negocioId }: { negocioId: string }) {
+export default function NuevoTicket({ negocioId, mensajes = true }: { negocioId: string; mensajes?: boolean }) {
   const [ok, setOk] = useState('');
   const r = useRouter();
   return (
@@ -16,7 +16,7 @@ export default function NuevoTicket({ negocioId }: { negocioId: string }) {
       <h2 className="text-2xl">Nueva solicitud</h2>
       <input name="asunto" required className="campo" placeholder="¿En qué te ayudamos?" />
       <textarea name="detalle" rows={3} className="campo" placeholder="Cuéntanos el detalle" />
-      <label className="flex gap-2 text-sm"><input type="checkbox" name="critica" /> El agente dejó de responder</label>
+      <label className="flex gap-2 text-sm"><input type="checkbox" name="critica" /> {mensajes ? 'El agente dejó de responder' : 'No puedo usar el sistema'}</label>
       <button className="boton boton-primario">Enviar</button>{ok && <span className="ml-3 text-sm text-primario-oscuro">{ok}</span>}
     </form>
   );

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { conModulo } from '@/lib/api';
 import { enlaceCatalogo, entra, type Articulo, type Catalogo } from '@/lib/catalogos';
 import { guardia, sedesDe } from '@/lib/guardia';
+import { conMensajes } from '@/lib/planes';
 import { todas } from '@/lib/lotes-servidor';
 import BotonConfirmar from '@/components/BotonConfirmar';
 import SinModulo from '@/components/SinModulo';
@@ -40,7 +41,7 @@ async function borrar(nid: string, id: string) {
 export default async function Catalogos({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
   const { error } = await searchParams;
-  const { sb, activo, modulos } = await guardia(id, 'catalogos');
+  const { sb, activo, modulos, negocio } = await guardia(id, 'catalogos');
   if (!activo) return <SinModulo negocioId={id} modulo="catalogos" />;
   const [{ data }, prods, sedes] = await Promise.all([
     sb.from('catalogos').select('*').eq('negocio_id', id).order('nombre'),
@@ -70,7 +71,7 @@ export default async function Catalogos({ params, searchParams }: { params: Prom
     </form>);
   return (
     <div className="space-y-6">
-      <div><h1 className="text-3xl">Catálogos</h1><p className="text-sm text-suave">Cada catálogo muestra una parte de tu inventario con su propio enlace. La IA también puede compartirlos. Las fotos, tallas y colecciones se cargan en <Link href={`/panel/${id}/inventario`} className="underline">Inventario</Link>.</p></div>
+      <div><h1 className="text-3xl">Catálogos</h1><p className="text-sm text-suave">Cada catálogo muestra una parte de tu inventario con su propio enlace.{conMensajes(negocio?.plan ?? 'responde') && ' La IA también puede compartirlos.'} Las fotos, tallas y colecciones se cargan en <Link href={`/panel/${id}/inventario`} className="underline">Inventario</Link>.</p></div>
       {error && <p role="alert" className="tarjeta p-3 text-sm text-red-500">{error}</p>}
       {!modulos.has('inventario') && <p className="tarjeta p-3 text-sm">Este módulo necesita <b>Inventario</b> activo. <Link href={`/panel/${id}/modulos`} className="underline">Ver módulos</Link></p>}
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">

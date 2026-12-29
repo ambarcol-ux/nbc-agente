@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { permiso } from '@/lib/api';
 import { admin, sesion } from '@/lib/supabase';
 import { invitarUsuario } from '@/lib/invitar';
-import { PLANES, type Plan } from '@/lib/planes';
+import { PLANES, conMensajes, type Plan } from '@/lib/planes';
 
 async function puedeAdministrar(negocioId: string) {
   const p = await permiso(negocioId);
@@ -47,12 +47,12 @@ export default async function Equipo({ params }: { params: Promise<{ id: string 
   return (
     <div className="max-w-2xl space-y-6">
       <h1 className="text-3xl">Equipo</h1>
-      <p className="text-sm text-suave">Tu plan incluye {limite} {limite === 1 ? 'usuario' : 'usuarios'}. Cada persona entra con su correo y ve las conversaciones que tomó.</p>
+      <p className="text-sm text-suave">Tu plan incluye {limite} {limite === 1 ? 'usuario' : 'usuarios'}. Cada persona entra con su correo{conMensajes(p.negocio.plan) ? ' y ve las conversaciones que tomó' : ''}.</p>
       <ul className="tarjeta divide-y divide-borde">
         {lista.map((m) => (
           <li key={m.user_id} className="flex items-center gap-3 p-4 text-sm">
             <span>{m.correo}</span><span className="chip">{m.rol === 'dueno' ? 'Dueño' : 'Equipo'}</span>
-            <span className="text-suave">{(asignados ?? []).filter((a) => a.asignado_a === m.user_id).length} chats a cargo</span>
+            {conMensajes(p.negocio.plan) && <span className="text-suave">{(asignados ?? []).filter((a) => a.asignado_a === m.user_id).length} chats a cargo</span>}
             {administra && m.rol === 'equipo' && <form action={quitar.bind(null, id, m.user_id)} className="ml-auto"><button className="text-suave underline">Quitar</button></form>}
           </li>
         ))}

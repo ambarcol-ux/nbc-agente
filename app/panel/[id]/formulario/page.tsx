@@ -1,9 +1,11 @@
+import { exigeMensajes } from '@/lib/guardia';
 import { usuario } from '@/lib/supabase';
 import Formulario from '@/components/Formulario';
 import type { Datos } from '@/lib/formulario';
 
 export default async function PaginaFormulario({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigeMensajes(id);
   const sb = await usuario();
   const [{ data: n }, { data: f }] = await Promise.all([
     sb.from('negocios').select('plan, sector, nombre').eq('id', id).single(),
