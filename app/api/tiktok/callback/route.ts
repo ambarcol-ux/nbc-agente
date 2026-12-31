@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { timingSafeEqual } from 'node:crypto';
-import { json, permiso } from '@/lib/api';
+import { json, permisoDueno } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { activarAvisos, canjearCodigo, faltanPermisos, perfilCuenta, tiktokListo } from '@/lib/tiktok';
 import { guardarCuenta } from '@/lib/tiktok-cuenta';
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   jar.delete({ name: 'tt_estado', path: '/api/tiktok' });
   const a = Buffer.from(nonce), b = Buffer.from(esperado);
   if (!tiktokListo() || !esperado || a.length !== b.length || !timingSafeEqual(a, b)) return json({ error: 'La conexión venció o no la iniciaste tú. Vuelve a intentarlo desde el panel.' }, 403);
-  const p = await permiso(id);
+  const p = await permisoDueno(id);
   if (!p) return json({ error: 'No autorizado' }, 403);
   const codigo = u.searchParams.get('code');
   redirect(`/panel/${p.negocio.id}/integraciones?tiktok=${codigo ? await conectar(p.negocio.id, codigo) : 'cancelado'}`);

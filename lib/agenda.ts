@@ -1,5 +1,6 @@
 // Agenda de citas (módulo Agenda y citas): agenda interna del panel y, si el negocio la conecta, Google Calendar.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { abrir } from './cifrado.ts';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API = 'https://www.googleapis.com/calendar/v3';
 export const ALCANCES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy';
@@ -27,7 +28,7 @@ export async function cambiarCodigo(code: string, origen: string) {
 
 async function acceso(refresh: string) {
   const r = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({
-    refresh_token: refresh, client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, grant_type: 'refresh_token',
+    refresh_token: abrir(refresh), client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, grant_type: 'refresh_token',
   }) });
   const j = await r.json();
   if (!r.ok) throw new Error(`Google: ${j.error_description ?? j.error}`);
@@ -89,7 +90,7 @@ export async function reservar(sb: SupabaseClient, n: NegocioAgenda, c: { contac
     negocio_id: n.id, contacto_id: c.contacto_id, servicio: c.servicio || null, servicio_id: c.servicio_id ?? null, inicio: c.inicio.toISOString(), fin: fin.toISOString(),
     google_evento_id: google, sede_id: c.sede_id ?? null, primera_visita: !!c.primera_visita, origen: c.origen ?? 'chat', codigo_llegada: codigo,
   }).select('id, codigo_llegada, inicio, fin').single();
-  if (error || !data) throw new Error(error?.message ?? 'No se pudo crear la cita');
+  if (error || !data) { console.error('[agenda]', error?.message); throw new Error('No se pudo crear la cita'); }
   return data as { id: string; codigo_llegada: string; inicio: string; fin: string };
 }
 

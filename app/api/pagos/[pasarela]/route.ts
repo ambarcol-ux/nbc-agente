@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { json } from '@/lib/api';
+import { abrir } from '@/lib/cifrado';
 import { admin } from '@/lib/supabase';
 import { firmaWompiValida, pagoMercadoPago } from '@/lib/pagos';
 import { pagoConfirmado, type Ambito } from '@/lib/cobros';
@@ -23,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ pasarel
   if (ambito !== 'nbc') {
     const { data } = await sb.from('negocios').select('pasarela_llave, pasarela_secreto').eq('id', ambito.negocioId).maybeSingle();
     if (!data) return json({ error: 'Negocio no encontrado' }, 404);
-    llave = data.pasarela_llave ?? ''; secreto = data.pasarela_secreto ?? '';
+    llave = data.pasarela_llave ?? ''; secreto = abrir(data.pasarela_secreto ?? '');
   }
   let ev: Record<string, any> = {};
   try { ev = cuerpo ? JSON.parse(cuerpo) : {}; } catch { return json({ error: 'Aviso inválido' }, 400); }

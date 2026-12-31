@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { json, permiso } from '@/lib/api';
+import { cifrar } from '@/lib/cifrado';
+import { ErrorVisible, mensajeVisible } from '@/lib/errores';
 import { admin, sesion } from '@/lib/supabase';
 import { conectarPrueba } from '@/lib/whatsapp';
 
@@ -20,16 +22,16 @@ export async function POST(req: Request) {
       sb.from('negocios').select('phone_number_id').eq('id', negocio_id).single(),
       sb.from('negocios').select('id').eq('phone_number_id', phone_number_id).neq('id', negocio_id).limit(1),
     ]);
-    if (propio.error || ajeno.error) throw new Error('No se pudo comprobar el número. Intenta de nuevo.');
+    if (propio.error || ajeno.error) throw new ErrorVisible('No se pudo comprobar el número. Intenta de nuevo.');
     // Se puede repetir con el mismo número para renovar el token, que Meta vence pronto
     if (propio.data.phone_number_id && propio.data.phone_number_id !== phone_number_id) return json({ error: 'Esta empresa ya tiene otro número conectado.' }, 409);
     if (ajeno.data.length) return json({ error: 'Ese número ya está conectado a otra empresa de la plataforma.' }, 409);
     const numero = await conectarPrueba(waba_id, phone_number_id, token);
-    const { error } = await sb.from('negocios').update({ waba_id, phone_number_id, wa_token: token, wa_numero: numero, coexistencia: false }).eq('id', negocio_id);
+    const { error } = await sb.from('negocios').update({ waba_id, phone_number_id, wa_token: cifrar(token), wa_numero: numero, coexistencia: false }).eq('id', negocio_id);
     if (error) throw new Error(`No se pudo guardar: ${error.message}`);
     return json({ ok: true, numero });
   } catch (e) {
     console.error('[número de prueba]', negocio_id, (e as Error).message);
-    return json({ error: (e as Error).message }, 502);
+    return json({ error: mensajeVisible(e, 'No se pudo conectar el número de prueba. Revisa los datos e intenta de nuevo.') }, 502);
   }
 }

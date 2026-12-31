@@ -372,7 +372,7 @@ class Consulta implements PromiseLike<{ data: any; error: any; count: number | n
   match(o: Fila) { return this.f((r) => Object.entries(o).every(([k, v]) => r[k] === v)); }
   order(c: string, o?: { ascending?: boolean }) { this.orden.push([c, o?.ascending !== false]); return this; }
   limit(n: number) { this.tope = n; return this; }
-  range(a: number, b: number) { this.tope = b + 1; return this; }
+  range(_desde: number, b: number) { this.tope = b + 1; return this; }
   single() { this.uno = 'single'; return this; }
   maybeSingle() { this.uno = 'maybe'; return this; }
   then<A, B>(ok?: ((v: { data: any; error: any; count: number | null }) => A | PromiseLike<A>) | null, mal?: ((e: any) => B | PromiseLike<B>) | null) {

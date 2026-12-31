@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { usuario } from './supabase';
+import type { z } from 'zod';
+import { usuario, usuarioVigente } from './supabase';
 import { modulosDe, type Modulo } from './modulos';
 import type { Plan } from './planes';
 
@@ -11,7 +12,23 @@ export async function permiso(negocioId: string | null | undefined) {
   if (!negocioId) return null;
   const sb = await usuario();
   const { data } = await sb.from('negocios').select('id, nombre, plan, agencia_id, estado').eq('id', negocioId).maybeSingle();
-  return data ? { sb, negocio: data } : null;
+  const uid = data && await usuarioVigente(sb);
+  return data && uid ? { sb, negocio: data, uid } : null;
+}
+
+/** Permiso para lo que solo cambia el dueño: conexiones, llaves de pago y de facturación. También entra el equipo de la agencia. */
+export async function permisoDueno(negocioId: string | null | undefined) {
+  const p = await permiso(negocioId);
+  if (!p) return null;
+  const { data } = await p.sb.from('miembros').select('rol, negocio_id, agencia_id').eq('user_id', p.uid);
+  return (data ?? []).some((m) => (m.rol === 'dueno' && m.negocio_id === p.negocio.id) || (m.rol === 'admin_agencia' && m.agencia_id === p.negocio.agencia_id)) ? p : null;
+}
+export const SOLO_DUENO = 'Solo el dueño del negocio puede cambiar las conexiones.';
+
+/** Cuerpo JSON revisado con el esquema. null si no es JSON o le falta algo. */
+export async function leer<T extends z.ZodType>(req: Request, esquema: T): Promise<z.output<T> | null> {
+  const r = esquema.safeParse(await req.json().catch(() => null));
+  return r.success ? r.data : null;
 }
 
 export function cronValido(req: Request) {

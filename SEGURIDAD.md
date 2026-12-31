@@ -23,6 +23,21 @@ secretos en el historial, dependencias, inyección CSV y abuso de formularios p�
 | 13 | **Medio.** PIN de marcación en texto plano, visible en el formulario de Personas, y la marcación desde el panel sin límite de intentos. | `lib/pin.ts`, `lib/marcacion.ts`, `app/panel/[id]/personas` | El PIN se guarda con hash (scrypt con sal) y se compara en tiempo constante. Los PIN viejos se pasan a hash la primera vez que se usan bien. El formulario ya no lo muestra (vacío lo deja igual) y exige de 4 a 8 números. La marcación desde el panel usa el mismo bloqueo de 5 intentos. |
 | 12 | **Bajo.** Respuestas del panel sin validar acción, texto ni valor. | `app/api/conversacion` | Validación de acción, largo del texto (4096) y valor. |
 
+## Revisión de 18 puntos (31/12/2026)
+
+| Punto | Qué pasaba | Corrección |
+|---|---|---|
+| Permisos (alto) | El rol `equipo` podía cambiar conexiones y llaves. | `permisoDueno` (`lib/api.ts`): WhatsApp, Instagram, Messenger, TikTok, Google, pagos, Siigo e IA solo los cambia el dueño o la agencia. |
+| Sesiones | No vencían nunca. | Vencen 14 días después de entrar (`lib/vigencia.ts`), en `proxy.ts` y en cada permiso. |
+| Siigo | La sesión se guardaba solo por usuario: con una llave falsa se usaba la de otra empresa. | La sesión se guarda por usuario y llave. |
+| Tokens sin cifrar | Los de WhatsApp, Meta, Google y pagos se guardaban en claro. | Se guardan cifrados (`lib/cifrado.ts`, con `IA_CLAVES_SECRETO`) y se abren al llamar al servicio. La tarea diaria `facturas` cifra los anteriores. |
+| Límite de uso | Las funciones de IA, marcar y agendar no tenían límite por persona o IP. | `lib/limites.ts` y migración `0016_limites_uso.sql`. Sin la migración no hay límite, pero todo funciona. |
+| Validación | 8 rutas aceptaban cualquier cuerpo y daban error 500. | zod con `leer` (`lib/api.ts`); responden 400. |
+| CSP | Permitía scripts en línea. | Nonce por visita en las páginas dinámicas (`proxy.ts`, `lib/csp.ts`). Portada, términos y privacidad son fijas y siguen con `'unsafe-inline'`. Una ruta nueva va en `RUTAS_NONCE` y en el matcher. |
+| Errores | Mensajes técnicos en pantalla. | `mensajeVisible` (`lib/errores.ts`); el detalle queda en el registro. |
+
+**No cambiar `IA_CLAVES_SECRETO`**: sin ella no se abren los tokens. Una vez cifrados, volver a una versión anterior del código deja sin conexión a los negocios.
+
 ## Lo que se revisó y está bien
 
 - Todas las acciones del servidor y rutas del panel piden permiso del negocio (`permiso` / `conModulo`) y filtran por `negocio_id`.
@@ -36,5 +51,4 @@ secretos en el historial, dependencias, inyección CSV y abuso de formularios p�
 
 - Migración 0008 aplicada en Supabase el 21/12/2026. Falta aplicar la 0006.
 - En Supabase Auth: desactivar "Allow new users to sign up" si las otras apps del proyecto no lo necesitan, y dejar solo las URL de redirección propias.
-- La CSP permite `'unsafe-inline'` en scripts (Next.js lo necesita sin nonces). Pasar a nonces más adelante.
 - Los avisos de pago de cada negocio en Wompi y Bold deben llevar `?n=<id del negocio>`; los de NBC, `?n=nbc` o nada.

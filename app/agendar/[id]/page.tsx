@@ -1,4 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { AVISO_LIMITE, puedeUsar } from '@/lib/limites';
 import { admin } from '@/lib/supabase';
 import { modulosNegocio } from '@/lib/api';
 import { libres, reservar, textoHora, type NegocioAgenda } from '@/lib/agenda';
@@ -18,6 +20,7 @@ async function agendar(negocioId: string, f: FormData) {
   const r = await negocioConAgenda(negocioId);
   if (!r) return;
   const { sb, n } = r;
+  if (!(await puedeUsar(await headers(), null, 'agendar'))) redirect(`/agendar/${negocioId}?error=espera`);
   const tel = celular(String(f.get('telefono') || '')), nombre = String(f.get('nombre') || '').trim().slice(0, 80);
   // La sede y el servicio deben ser de este negocio
   const sedeId = String(f.get('sede_id') || '') || null, servicioId = String(f.get('servicio_id') || '') || null;
@@ -67,6 +70,7 @@ export default async function Agendar({ params, searchParams }: { params: Promis
       <h1 className="text-4xl">Agenda tu cita en {n.nombre}</h1>
       {q.error === 'ocupado' && <p className="tarjeta mt-4 p-3 text-sm text-red-500">Ese horario se acaba de ocupar. Elige otro, por favor.</p>}
       {q.error === 'limite' && <p className="tarjeta mt-4 p-3 text-sm text-red-500">Ya tienes varias citas pendientes. Escríbenos por WhatsApp para cambiarlas.</p>}
+      {q.error === 'espera' && <p className="tarjeta mt-4 p-3 text-sm text-red-500">{AVISO_LIMITE}</p>}
       {q.error === 'datos' && <p className="tarjeta mt-4 p-3 text-sm text-red-500">Revisa tu nombre, tu celular y la autorización de datos.</p>}
       <form className="tarjeta mt-6 grid gap-3 p-5 sm:grid-cols-3">
         <label className="sm:col-span-3"><span className="etiqueta">Servicio</span><select name="servicio" defaultValue={q.servicio} className="campo"><option value="">Cita general</option>{(servicios ?? []).map((s) => <option key={s.id} value={s.id}>{s.nombre} · {s.duracion_min} min{s.precio ? ` · ${pesos(Number(s.precio))}` : ''}</option>)}</select></label>

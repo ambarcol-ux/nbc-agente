@@ -14,6 +14,12 @@ export function cifrar(texto: string) {
   return ['v1', iv.toString('base64'), c.getAuthTag().toString('base64'), datos.toString('base64')].join('.');
 }
 
+const FORMATO = /^v1\.[\w+/=]{16}\.[\w+/=]{24}\.[\w+/=]*$/;
+export const estaCifrado = (t: string) => FORMATO.test(t);
+
+/** Token o llave listo para usar. Acepta los que se guardaron sin cifrar antes (los cifra la tarea diaria). */
+export const abrir = (t: string) => (estaCifrado(t) ? descifrar(t) : t);
+
 export function descifrar(guardado: string) {
   const [v, iv, tag, datos] = guardado.split('.');
   if (v !== 'v1') throw new Error('Formato de clave desconocido');

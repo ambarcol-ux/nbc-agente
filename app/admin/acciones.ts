@@ -2,6 +2,7 @@
 import { invitarUsuario } from '@/lib/invitar';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { cifrar } from '@/lib/cifrado';
 import { admin, sesion, usuario } from '@/lib/supabase';
 import { LISTA_MODULOS } from '@/lib/modulos';
 import { PLANES, conMensajes, type Plan } from '@/lib/planes';
@@ -19,7 +20,7 @@ export async function crearNegocio(f: FormData) {
   const { data: n, error } = await sb.from('negocios').insert({
     agencia_id: s.agenciaId, nombre: String(f.get('nombre')), plan: String(f.get('plan')), sector: String(f.get('sector')),
   }).select('id').single();
-  if (error || !n) throw new Error(error?.message ?? 'No se pudo crear');
+  if (error || !n) { console.error('[admin] crear negocio', error?.message); throw new Error('No se pudo crear'); }
   await sb.from('formularios').insert({ negocio_id: n.id, datos: { nombre: String(f.get('nombre')) } });
   await sb.from('sedes').insert({ negocio_id: n.id, nombre: 'Principal', principal: true });
   const mods = f.getAll('modulos').map(String).filter((m) => (LISTA_MODULOS as string[]).includes(m));
@@ -86,7 +87,7 @@ export async function guardarNegocio(f: FormData) {
   const cambios = Object.fromEntries(campos.map((c) => [c, String(f.get(c) ?? '') || null]).filter(([, v]) => v !== null));
   await (await usuario()).from('negocios').update(cambios).eq('id', id);
   const token = String(f.get('meta_ads_token') ?? '').trim();
-  if (token) await admin().from('negocios').update({ meta_ads_token: token }).eq('id', id);
+  if (token) await admin().from('negocios').update({ meta_ads_token: cifrar(token) }).eq('id', id);
   revalidatePath('/admin');
 }
 

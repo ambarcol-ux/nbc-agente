@@ -1,10 +1,12 @@
 // Enlace de pago dentro del chat: Wompi, Bold o Mercado Pago (las llaves son del negocio).
 import crypto from 'node:crypto';
+import { abrir } from './cifrado.ts';
 
 export type Pasarela = 'wompi' | 'bold' | 'mercadopago';
 export type Enlace = { referencia: string; valor: number; descripcion: string; redirect?: string; notificacion?: string };
 
-export async function crearEnlace(pasarela: Pasarela, llave: string, e: Enlace): Promise<string> {
+export async function crearEnlace(pasarela: Pasarela, guardada: string, e: Enlace): Promise<string> {
+  const llave = abrir(guardada);
   if (pasarela === 'wompi') {
     const base = llave.startsWith('prv_test') ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
     const r = await fetch(`${base}/payment_links`, { method: 'POST', headers: { Authorization: `Bearer ${llave}`, 'Content-Type': 'application/json' },
@@ -38,7 +40,7 @@ export function firmaWompiValida(evento: { data: Record<string, unknown>; signat
 }
 
 export async function pagoMercadoPago(llave: string, id: string) {
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${llave}` } });
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${abrir(llave)}` } });
   if (!r.ok) return null;
   const j = await r.json();
   return { estado: j.status as string, referencia: j.external_reference as string, valor: Number(j.transaction_amount) };

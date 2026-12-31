@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { conModulo } from '@/lib/api';
+import { conModulo, permisoDueno } from '@/lib/api';
 import { guardia } from '@/lib/guardia';
 import { admin, sesion } from '@/lib/supabase';
 import { cifrar, descifrar } from '@/lib/cifrado';
@@ -18,10 +18,10 @@ const num = (f: FormData, k: string) => (f.get(k) ? Number(f.get(k)) : null);
 async function guardarConfig(negocioId: string, f: FormData) {
   'use server';
   const p = await conModulo(negocioId, 'facturacion');
-  if (!p) return;
+  if (!p || !(await permisoDueno(negocioId))) return; // las llaves solo las cambia el dueño
   const sb = admin(); // las credenciales solo las ve el servidor
   const { data: ya } = await sb.from('siigo_config').select('llave').eq('negocio_id', negocioId).maybeSingle();
-  const llave = String(f.get('llave') || '').trim() || ya?.llave;
+  const nueva = String(f.get('llave') || '').trim(), llave = nueva ? cifrar(nueva) : ya?.llave;
   if (!llave) return;
   const fila = { negocio_id: negocioId, usuario: String(f.get('usuario') || '').trim(), llave, documento_factura: num(f, 'documento_factura'), documento_recibo: num(f, 'documento_recibo'), documento_nota: num(f, 'documento_nota'), documento_soporte: num(f, 'documento_soporte'), impuesto_iva: num(f, 'impuesto_iva'), forma_pago: num(f, 'forma_pago'), vendedor: num(f, 'vendedor'), updated_at: new Date().toISOString() };
   if (ya) await sb.from('siigo_config').update(fila).eq('negocio_id', negocioId); else await sb.from('siigo_config').insert(fila);
@@ -131,6 +131,7 @@ export default async function Facturacion({ params, searchParams }: { params: Pr
     admin().from('siigo_config').select('usuario, documento_factura, documento_recibo, documento_nota, documento_soporte, impuesto_iva, forma_pago, vendedor').eq('negocio_id', id).maybeSingle(),
     sb.from('documentos_electronicos').select('*').eq('negocio_id', id).order('created_at', { ascending: false }).limit(100),
   ]);
+  const dueno = !!(await permisoDueno(id));
   const [s, { data: mt }] = await Promise.all([sesion(), admin().from('matias_config').select('activo, ambiente, token, token_vence, empresa_uuid, resolucion, prefijo, desde, hasta, siguiente, resolucion_vence, nota_resolucion, nota_prefijo, nota_siguiente, certificado_vence, cupo_mes').eq('negocio_id', id).maybeSingle()]);
   const matias = !!mt?.activo, hoy = hoyBogota();
   const { count: usados } = matias ? await admin().from('matias_envios').select('documento_id', { count: 'exact', head: true }).eq('negocio_id', id).gte('created_at', `${hoy.slice(0, 7)}-01T05:00:00Z`) : { count: 0 };
@@ -175,7 +176,7 @@ export default async function Facturacion({ params, searchParams }: { params: Pr
           {!matias && <label><span className="etiqueta">Valor (solo recibos y anticipos)</span><input name="valor" type="number" min={0} className="campo" /></label>}
           <div className="flex items-end"><button className="boton boton-primario">Crear borrador</button></div>
         </form>
-        {!matias && <form action={guardarConfig.bind(null, id)} className="tarjeta grid content-start gap-3 p-5 sm:grid-cols-2">
+        {!matias && dueno && <form action={guardarConfig.bind(null, id)} className="tarjeta grid content-start gap-3 p-5 sm:grid-cols-2">
           <h2 className="text-xl sm:col-span-2">Cuenta de Siigo {cfg && <span className="chip ml-2">Conectada</span>}</h2>
           <p className="text-xs text-suave sm:col-span-2">En Siigo Nube: Alianzas → Mi credencial de API. Los números de cada documento, del IVA, de la forma de pago y del vendedor los da tu Siigo (te ayudamos en la implementación).</p>
           <label><span className="etiqueta">Usuario de la API</span><input name="usuario" defaultValue={cfg?.usuario ?? ''} required className="campo" /></label>

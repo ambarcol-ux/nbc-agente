@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { json, modulosNegocio } from '@/lib/api';
+import { AVISO_LIMITE, puedeUsar } from '@/lib/limites';
 import { admin } from '@/lib/supabase';
 import { marcar, verificarPin } from '@/lib/marcacion';
 
@@ -16,6 +17,7 @@ const Entrada = z.object({
 export async function POST(req: Request) {
   const d = Entrada.safeParse(await req.json().catch(() => null));
   if (!d.success) return json({ ok: false, motivo: 'Datos incompletos' }, 400);
+  if (!(await puedeUsar(req.headers, null, 'marcar'))) return json({ ok: false, motivo: AVISO_LIMITE }, 429);
   const sb = admin();
   const { data: sede } = await sb.from('sedes').select('id, negocio_id, activa, negocio:negocios(plan, estado)').eq('codigo_marcacion', d.data.codigo).maybeSingle();
   const neg = sede?.negocio as unknown as { plan: string; estado: string } | null;

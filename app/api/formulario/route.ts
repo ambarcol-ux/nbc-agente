@@ -1,10 +1,16 @@
 import { admin } from '@/lib/supabase';
-import { json, permiso } from '@/lib/api';
+import { z } from 'zod';
+import { json, leer, permiso } from '@/lib/api';
 import { faltantes, pares, type Datos } from '@/lib/formulario';
+
+// Los chats de ejemplo y el catálogo pueden ser largos; el resto son respuestas cortas
+const Avance = z.object({ negocio_id: z.string().uuid(), datos: z.record(z.string().max(60), z.string().max(200_000)).refine((d) => Object.keys(d).length <= 100), paso: z.number().int().min(1).max(50) });
 
 // Guarda el avance del formulario
 export async function PUT(req: Request) {
-  const { negocio_id, datos, paso } = await req.json() as { negocio_id: string; datos: Datos; paso: number };
+  const b = await leer(req, Avance);
+  if (!b) return json({ error: 'Datos inválidos' }, 400);
+  const { negocio_id, datos, paso } = b;
   const p = await permiso(negocio_id);
   if (!p) return json({ error: 'Sin permiso' }, 403);
   await p.sb.from('formularios').upsert({ negocio_id, datos, paso_actual: paso, updated_at: new Date().toISOString() });
@@ -13,7 +19,9 @@ export async function PUT(req: Request) {
 
 // Envía el formulario: revisa lo clave, carga preguntas frecuentes y avisa al equipo técnico
 export async function POST(req: Request) {
-  const { negocio_id } = await req.json();
+  const b = await leer(req, z.object({ negocio_id: z.string().uuid() }));
+  if (!b) return json({ error: 'Datos inválidos' }, 400);
+  const { negocio_id } = b;
   const p = await permiso(negocio_id);
   if (!p) return json({ error: 'Sin permiso' }, 403);
   const { data: f } = await p.sb.from('formularios').select('datos').eq('negocio_id', negocio_id).single();

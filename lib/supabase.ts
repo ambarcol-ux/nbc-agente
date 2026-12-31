@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { DEMO, clienteDemo } from './demo';
+import { datosToken, sesionVencida } from './vigencia';
 
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!;
 
@@ -30,12 +31,19 @@ async function usuarioReal() {
   });
 }
 
+/** Id de quien inició sesión, o null si no hay sesión o ya venció. No revisa la firma: úsalo después de una consulta con RLS o de getUser. */
+export async function usuarioVigente(sb: Awaited<ReturnType<typeof usuario>>): Promise<string | null> {
+  if (DEMO) return (await sb.auth.getUser()).data.user?.id ?? null;
+  const d = datosToken((await sb.auth.getSession()).data.session?.access_token);
+  return d?.sub && !sesionVencida(d) ? d.sub : null;
+}
+
 export type Sesion = { userId: string; esAdmin: boolean; agenciaId: string | null; negocioIds: string[] };
 
 export async function sesion(): Promise<Sesion | null> {
   const sb = await usuario();
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return null;
+  if (!user || !(await usuarioVigente(sb))) return null;
   const { data } = await sb.from('miembros').select('rol, agencia_id, negocio_id').eq('user_id', user.id);
   const filas = data ?? [];
   const adm = filas.find((f) => f.rol === 'admin_agencia');

@@ -1,5 +1,7 @@
 // WhatsApp Cloud API oficial de Meta.
 import crypto from 'node:crypto';
+import { abrir } from './cifrado.ts';
+import { ErrorVisible } from './errores.ts';
 import { cuerpoPlantilla, type NuevaPlantilla, type PlantillaMeta } from './plantillas.ts';
 
 export const GRAPH = () => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v26.0'}`;
@@ -9,7 +11,7 @@ export type Canal = { phoneNumberId: string; token: string };
 export async function graph(path: string, token: string, body?: unknown, method = 'POST') {
   const r = await fetch(`${GRAPH()}/${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Authorization: `Bearer ${abrir(token)}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
@@ -46,7 +48,7 @@ export async function enviarAudio(c: Canal, a: string, audio: ArrayBuffer, mime 
   form.append('messaging_product', 'whatsapp');
   form.append('type', mime);
   form.append('file', new Blob([audio], { type: mime }), mime.includes('ogg') ? 'voz.ogg' : 'voz.mp3');
-  const r = await fetch(`${GRAPH()}/${c.phoneNumberId}/media`, { method: 'POST', headers: { Authorization: `Bearer ${c.token}` }, body: form });
+  const r = await fetch(`${GRAPH()}/${c.phoneNumberId}/media`, { method: 'POST', headers: { Authorization: `Bearer ${abrir(c.token)}` }, body: form });
   const up = await r.json();
   if (!r.ok) throw new Error(`Meta media ${r.status}: ${JSON.stringify(up?.error)}`);
   const j = await graph(`${c.phoneNumberId}/messages`, c.token, { messaging_product: 'whatsapp', to: a, type: 'audio', audio: { id: up.id } });
@@ -60,7 +62,7 @@ export async function marcarLeido(c: Canal, messageId: string) {
 /** Descarga un archivo recibido (nota de voz, imagen, documento). */
 export async function descargarMedia(token: string, mediaId: string) {
   const info = await graph(mediaId, token, undefined, 'GET');
-  const r = await fetch(info.url, { headers: { Authorization: `Bearer ${token}` } });
+  const r = await fetch(info.url, { headers: { Authorization: `Bearer ${abrir(token)}` } });
   if (!r.ok) throw new Error(`No se pudo descargar el archivo (${r.status})`);
   return { datos: await r.arrayBuffer(), mime: info.mime_type as string };
 }
@@ -77,7 +79,7 @@ export function firmaValida(cuerpo: string, firma: string | null) {
 /** Con coexistencia Meta no devuelve el id del número: se toma el de la cuenta, si solo hay uno. */
 async function unicoNumero(wabaId: string, token: string) {
   const { data } = await graph(`${wabaId}/phone_numbers?fields=id`, token, undefined, 'GET') as { data?: { id: string }[] };
-  if (data?.length !== 1) throw new Error(data?.length ? 'La cuenta de WhatsApp tiene varios números. Escríbenos a soporte para elegir cuál conectar.' : 'La cuenta de WhatsApp no tiene números.');
+  if (data?.length !== 1) throw new ErrorVisible(data?.length ? 'La cuenta de WhatsApp tiene varios números. Escríbenos a soporte para elegir cuál conectar.' : 'La cuenta de WhatsApp no tiene números.');
   return data[0].id;
 }
 
@@ -94,10 +96,10 @@ export async function completarRegistro(code: string, wabaId: string, idNumero: 
   const q = new URLSearchParams({ client_id: process.env.NEXT_PUBLIC_META_APP_ID!, client_secret: process.env.META_APP_SECRET!, code });
   const r = await fetch(`${GRAPH()}/oauth/access_token?${q}`);
   const tok = await r.json();
-  if (!r.ok || !tok.access_token) throw new Error(`No se pudo obtener el token: ${JSON.stringify(tok?.error ?? tok)}`);
+  if (!r.ok || !tok.access_token) throw Object.assign(new Error(`No se pudo obtener el token: ${JSON.stringify(tok?.error ?? 'sin detalle')}`), { meta: tok?.error });
   const token = tok.access_token as string;
   const phoneNumberId = idNumero ?? await unicoNumero(wabaId, token);
-  if (!(await libre(phoneNumberId))) throw new Error('Ese número ya está conectado a otra empresa de la plataforma.');
+  if (!(await libre(phoneNumberId))) throw new ErrorVisible('Ese número ya está conectado a otra empresa de la plataforma.');
   // Cada empresa tiene su cuenta de WhatsApp: hay que suscribir la app a cada una para recibir sus mensajes
   await graph(`${wabaId}/subscribed_apps`, token);
   // Con coexistencia el número sigue en la app de WhatsApp Business y no se registra con PIN.
@@ -112,7 +114,7 @@ export async function completarRegistro(code: string, wabaId: string, idNumero: 
 export async function conectarPrueba(wabaId: string, phoneNumberId: string, token: string) {
   const { data } = await graph(`${wabaId}/phone_numbers?fields=id,display_phone_number`, token, undefined, 'GET') as { data?: { id: string; display_phone_number: string }[] };
   const tel = data?.find((n) => n.id === phoneNumberId);
-  if (!tel) throw new Error('Ese número no pertenece a esa cuenta de WhatsApp. Revisa los dos identificadores.');
+  if (!tel) throw new ErrorVisible('Ese número no pertenece a esa cuenta de WhatsApp. Revisa los dos identificadores.');
   await graph(`${wabaId}/subscribed_apps`, token);
   return tel.display_phone_number;
 }

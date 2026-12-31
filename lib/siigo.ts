@@ -4,19 +4,24 @@
 const BASE = () => process.env.SIIGO_URL || 'https://api.siigo.com';
 const PARTNER = () => process.env.SIIGO_PARTNER_ID || 'nbc-agente';
 
+import { createHash } from 'node:crypto';
+import { abrir } from './cifrado.ts';
+
 export type ConfigSiigo = { usuario: string; llave: string; documento_factura: number | null; documento_recibo: number | null; documento_nota: number | null; documento_soporte: number | null; impuesto_iva: number | null; forma_pago: number | null; vendedor: number | null };
 export type Item = { codigo: string; descripcion: string; cantidad: number; precio: number; iva: boolean };
 export type Documento = { tipo: 'factura' | 'recibo' | 'anticipo' | 'nota_credito' | 'documento_soporte'; tercero_documento: string; tercero_nombre: string; tercero_correo?: string | null; items: Item[]; total: number; observaciones?: string; factura_siigo_id?: string | null };
 
+// La llave hace parte de la clave: con solo el usuario, otra empresa con una llave falsa usaría la sesión de la primera
+const claveDe = (c: ConfigSiigo) => createHash('sha256').update(JSON.stringify([c.usuario, abrir(c.llave)])).digest('hex');
 const tokens = new Map<string, { token: string; vence: number }>();
 
 async function token(c: ConfigSiigo) {
-  const ya = tokens.get(c.usuario);
+  const clave = claveDe(c), ya = tokens.get(clave);
   if (ya && ya.vence > Date.now()) return ya.token;
-  const r = await fetch(`${BASE()}/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Partner-Id': PARTNER() }, body: JSON.stringify({ username: c.usuario, access_key: c.llave }) });
+  const r = await fetch(`${BASE()}/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Partner-Id': PARTNER() }, body: JSON.stringify({ username: c.usuario, access_key: abrir(c.llave) }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) throw new Error(`Siigo no aceptó el usuario o la llave (${r.status})`);
-  tokens.set(c.usuario, { token: j.access_token, vence: Date.now() + (Number(j.expires_in ?? 86400) - 600) * 1000 });
+  tokens.set(clave, { token: j.access_token, vence: Date.now() + (Number(j.expires_in ?? 86400) - 600) * 1000 });
   return j.access_token as string;
 }
 
