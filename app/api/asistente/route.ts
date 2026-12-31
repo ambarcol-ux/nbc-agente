@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { conModulo, json } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { DEMO } from '@/lib/demo';
+import { frenar } from '@/lib/limites';
 import { claudeDe, problemaDeClave } from '@/lib/claude';
 import { respuestaDemo } from '@/lib/asistente-consultas';
 import { datosJefe, preguntarJefe } from '@/lib/asistente-jefe';
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   if (!b.success) return json({ error: 'Escribe tu pregunta de nuevo.' }, 400);
   const p = await conModulo(b.data.negocio_id, 'lotes');
   if (!p) return json({ error: 'No tienes acceso a este asistente.' }, 403);
+  const alto = await frenar(req, p.uid, 'ia', 'ia_dia');
+  if (alto) return alto;
   const { historial } = b.data;
   try {
     if (DEMO) return json({ respuesta: respuestaDemo(await datosJefe(p.sb, p.negocio.id), historial[historial.length - 1].texto) });

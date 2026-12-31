@@ -6,6 +6,8 @@ import { admin } from '@/lib/supabase';
 import { generarPieza, TIPOS_PIEZA } from '@/lib/marketing';
 import { gastoPorAnuncio } from '@/lib/pauta';
 import { DEMO } from '@/lib/demo';
+import { headers } from 'next/headers';
+import { puedeUsar } from '@/lib/limites';
 import { claudeDe, problemaDeClave } from '@/lib/claude';
 import { pesos } from '@/lib/planes';
 import SinModulo from '@/components/SinModulo';
@@ -21,6 +23,7 @@ async function crear(negocioId: string, f: FormData) {
     await p.sb.from('piezas_marketing').insert({ negocio_id: negocioId, tipo, tema: tema || TIPOS_PIEZA[tipo]?.nombre, contenido: `(Demo) Aquí aparece ${TIPOS_PIEZA[tipo]?.nombre.toLowerCase()} sobre "${tema}", escrita con el tono y los datos de tu negocio.`, costo_usd: 0.01 });
     revalidatePath(`/panel/${negocioId}/marketing`); return;
   }
+  if (!(await puedeUsar(await headers(), p.uid, 'ia_pesada'))) throw new Error('Límite de uso de la IA');
   let anuncios: string | undefined;
   if (tipo === 'informe_anuncios') {
     const { data: n } = await admin().from('negocios').select('meta_ads_cuenta, meta_ads_token').eq('id', negocioId).single();

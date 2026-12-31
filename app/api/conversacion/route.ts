@@ -1,9 +1,16 @@
-import { json, permiso } from '@/lib/api';
+import { z } from 'zod';
+import { json, leer, permiso } from '@/lib/api';
 import { admin } from '@/lib/supabase';
 import { canalDeContacto, registrarVenta, sugerir } from '@/lib/procesar';
 import { problemaDeClave } from '@/lib/claude';
+import { frenar } from '@/lib/limites';
 import { DEMO } from '@/lib/demo';
 import { huellaActual } from '@/lib/chats';
+
+const Cuerpo = z.object({
+  negocio_id: z.string().uuid(), contacto_id: z.string().uuid(), accion: z.enum(['responder', 'tomar', 'devolver', 'venta', 'sugerir']),
+  texto: z.string().max(4096).optional(), valor: z.number().min(0).max(1e10).optional(),
+});
 
 // La pantalla de chats pregunta aquí si hay algo nuevo. Solo lee, y con los permisos de quien pregunta.
 export async function GET(req: Request) {
@@ -16,17 +23,19 @@ export async function GET(req: Request) {
 
 // Una persona del negocio responde desde el panel, toma la conversación o se la devuelve al agente.
 export async function POST(req: Request) {
-  const { negocio_id, contacto_id, accion, texto, valor } = await req.json() as { negocio_id: string; contacto_id: string; accion: 'responder' | 'tomar' | 'devolver' | 'venta' | 'sugerir'; texto?: string; valor?: number };
-  if (!['responder', 'tomar', 'devolver', 'venta', 'sugerir'].includes(accion) || (texto !== undefined && (typeof texto !== 'string' || texto.length > 4096))
-    || (valor !== undefined && (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0 || valor > 1e10))) return json({ error: 'Datos inválidos' }, 400);
+  const b = await leer(req, Cuerpo);
+  if (!b) return json({ error: 'Datos inválidos' }, 400);
+  const { negocio_id, contacto_id, accion, texto, valor } = b;
   const p = await permiso(negocio_id);
   if (!p) return json({ error: 'Sin permiso' }, 403);
   const { data: c } = await p.sb.from('contactos').select('id, wa_id, canal').eq('id', contacto_id).eq('negocio_id', negocio_id).single();
   if (!c) return json({ error: 'Cliente no encontrado' }, 404);
-  const yo = (await p.sb.auth.getUser()).data.user?.id ?? null;
+  const yo = p.uid;
   if (accion === 'tomar') await p.sb.from('contactos').update({ en_humano: true, asignado_a: yo, motivo_humano: 'Lo tomó una persona desde el panel', ia_pausada_at: new Date().toISOString() }).eq('id', c.id);
   if (accion === 'devolver') await p.sb.from('contactos').update({ en_humano: false, asignado_a: null, motivo_humano: null, ia_pausada_at: null }).eq('id', c.id);
   if (accion === 'sugerir') {
+    const alto = await frenar(req, p.uid, 'ia', 'ia_dia');
+    if (alto) return alto;
     // Sugerencia con IA a pedido (botón "Sugerir con IA" del chat). No envía nada.
     if (DEMO) return json({ ok: true, sugerencia: '¡Hola! Con gusto te ayudo. ¿Para cuántas personas sería y qué día lo necesitas? (sugerencia de ejemplo del modo demo)' });
     try {
@@ -45,8 +54,9 @@ export async function POST(req: Request) {
       await p.sb.from('mensajes').insert({ negocio_id, contacto_id, direccion: 'saliente', autor: 'humano', texto, wa_message_id: id ?? null });
       await p.sb.from('contactos').update({ en_humano: true, asignado_a: yo, ia_pausada_at: new Date().toISOString(), ia_sugerencia: null }).eq('id', c.id);
     } catch (e) {
-      if (c.canal === 'tiktok') return json({ error: 'TikTok no dejó enviar el mensaje. Solo permite responder en las 48 horas siguientes al último mensaje del cliente, y máximo 10 mensajes si no ha vuelto a escribir.', detalle: (e as Error).message }, 502);
-      return json({ error: 'No se pudo enviar. Si pasaron más de 24 horas desde su último mensaje, WhatsApp exige una plantilla aprobada (Instagram y Messenger no permiten escribir).', detalle: (e as Error).message }, 502);
+      console.error('[responder]', negocio_id, c.canal, (e as Error).message);
+      if (c.canal === 'tiktok') return json({ error: 'TikTok no dejó enviar el mensaje. Solo permite responder en las 48 horas siguientes al último mensaje del cliente, y máximo 10 mensajes si no ha vuelto a escribir.' }, 502);
+      return json({ error: 'No se pudo enviar. Si pasaron más de 24 horas desde su último mensaje, WhatsApp exige una plantilla aprobada (Instagram y Messenger no permiten escribir).' }, 502);
     }
   }
   return json({ ok: true });

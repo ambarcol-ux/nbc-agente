@@ -1,6 +1,7 @@
 // Canales de mensajería: WhatsApp (Cloud API), Instagram / Messenger (Messenger Platform) y TikTok (Business Messaging API).
 import * as wa from './whatsapp';
 import * as tt from './tiktok';
+import { abrir } from './cifrado';
 import { DEMO } from './demo';
 
 // En modo demo no se envía nada: se simula el envío
@@ -40,7 +41,7 @@ export function canalWhatsapp(phoneNumberId: string, token: string): Canal {
 /** Nombre de quien escribe por Instagram o Messenger. Si Meta no lo entrega, el chat sigue sin nombre. */
 export async function nombrePerfil(tipo: TipoCanal, id: string, pageToken: string): Promise<string | undefined> {
   try {
-    const r = await fetch(`${wa.GRAPH()}/${id}?fields=${tipo === 'instagram' ? 'name,username' : 'first_name,last_name'}`, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(4000) });
+    const r = await fetch(`${wa.GRAPH()}/${id}?fields=${tipo === 'instagram' ? 'name,username' : 'first_name,last_name'}`, { headers: { Authorization: `Bearer ${abrir(pageToken)}` }, signal: AbortSignal.timeout(4000) });
     if (!r.ok) return undefined;
     const j = await r.json() as { name?: string; username?: string; first_name?: string; last_name?: string };
     return j.name || (j.username ? `@${j.username}` : '') || [j.first_name, j.last_name].filter(Boolean).join(' ') || undefined;
@@ -50,7 +51,7 @@ export async function nombrePerfil(tipo: TipoCanal, id: string, pageToken: strin
 export function canalMeta(tipo: 'instagram' | 'messenger', pageToken: string): Canal {
   if (DEMO) return simulado(tipo);
   const enviar = async (a: string, message: object) => {
-    const r = await fetch(`${wa.GRAPH()}/me/messages`, { method: 'POST', headers: { Authorization: `Bearer ${pageToken}`, 'Content-Type': 'application/json' },
+    const r = await fetch(`${wa.GRAPH()}/me/messages`, { method: 'POST', headers: { Authorization: `Bearer ${abrir(pageToken)}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ recipient: { id: a }, messaging_type: 'RESPONSE', message }) });
     const j = await r.json();
     if (!r.ok) throw new Error(`Meta ${tipo} ${r.status}: ${JSON.stringify(j.error)}`);

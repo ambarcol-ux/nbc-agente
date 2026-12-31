@@ -1,6 +1,8 @@
 import { exigeMensajes } from '@/lib/guardia';
 import { sesion, usuario } from '@/lib/supabase';
 import ConectarWhatsapp from '@/components/ConectarWhatsapp';
+import SoloDueno from '@/components/SoloDueno';
+import { permisoDueno } from '@/lib/api';
 import NumeroPrueba from '@/components/NumeroPrueba';
 
 export default async function Whatsapp({ params }: { params: Promise<{ id: string }> }) {
@@ -10,7 +12,7 @@ export default async function Whatsapp({ params }: { params: Promise<{ id: strin
   return (
     <div>
       <h1 className="mb-6 text-3xl">WhatsApp</h1>
-      <ConectarWhatsapp negocioId={id} numero={n?.wa_numero ?? null} />
+      {await permisoDueno(id) ? <ConectarWhatsapp negocioId={id} numero={n?.wa_numero ?? null} /> : <SoloDueno titulo="WhatsApp oficial" estado={n?.wa_numero ? `Conectado: ${n.wa_numero}` : 'Sin conectar'} />}
       {s?.esAdmin && n?.estado === 'pausado' && <NumeroPrueba negocioId={id} />}
     </div>
   );

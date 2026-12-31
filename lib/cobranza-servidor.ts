@@ -46,6 +46,6 @@ async function enlacePago(sb: SB, negocioId: string, pasarela: Pasarela, llave: 
   const ref = referencia('REC');
   const url = await crearEnlace(pasarela, llave, { referencia: ref, valor, descripcion: p.concepto, notificacion: pasarela === 'mercadopago' ? `${process.env.NEXT_PUBLIC_SITIO_URL ?? ''}/api/pagos/mercadopago?n=${negocioId}` : undefined });
   const { error } = await sb.from('cobros_chat').insert({ negocio_id: negocioId, contacto_id: p.contacto_id, pasarela, referencia: ref, valor, descripcion: p.concepto, url, pago_pendiente_id: p.id, estado: 'pendiente' });
-  if (error) throw new Error(error.message); // sin este registro el pago no se podría reconocer
+  if (error) { console.error('[cobranza]', error.message); throw new Error('No se pudo registrar el cobro'); } // sin este registro el pago no se podría reconocer
   return url;
 }

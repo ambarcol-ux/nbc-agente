@@ -1,6 +1,7 @@
 import { MARCA } from '@/lib/marca';
 import Link from 'next/link';
 import { guardia } from '@/lib/guardia';
+import { mensajeVisible } from '@/lib/errores';
 import { admin } from '@/lib/supabase';
 import { calcular } from '@/lib/indicadores';
 import { gastoPorAnuncio, type GastoAnuncio } from '@/lib/pauta';
@@ -16,7 +17,7 @@ export default async function Pauta({ params, searchParams }: { params: Promise<
   const hasta = new Date(), desde = new Date(hasta.getTime() - dias * 864e5);
   const { data: n } = await admin().from('negocios').select('meta_ads_cuenta, meta_ads_token').eq('id', id).single();
   let gasto: GastoAnuncio[] = [], error = '';
-  if (n?.meta_ads_cuenta && n.meta_ads_token) gasto = await gastoPorAnuncio(n.meta_ads_cuenta, n.meta_ads_token, desde.toISOString().slice(0, 10), hasta.toISOString().slice(0, 10)).catch((e) => { error = (e as Error).message; return []; });
+  if (n?.meta_ads_cuenta && n.meta_ads_token) gasto = await gastoPorAnuncio(n.meta_ads_cuenta, n.meta_ads_token, desde.toISOString().slice(0, 10), hasta.toISOString().slice(0, 10)).catch((e) => { console.error('[pauta]', id, (e as Error).message); error = mensajeVisible(e, 'Meta no entregó el gasto de tus anuncios.'); return []; });
   const [ind, { data: contactos }] = await Promise.all([
     calcular(sb, id, negocio!.plan as Plan, desde, hasta, gasto),
     sb.from('contactos').select('id, nombre, canal, anuncio_id, anuncio_titulo, etapa, valor_venta, created_at').eq('negocio_id', id).not('anuncio_id', 'is', null).gte('created_at', desde.toISOString()).order('created_at', { ascending: false }).limit(300),

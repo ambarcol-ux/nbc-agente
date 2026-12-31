@@ -19,7 +19,7 @@ export async function todas<T>(pagina: (desde: number, hasta: number) => Promise
   const out: T[] = [];
   for (let i = 0; ; i += 1000) {
     const { data, error } = await pagina(i, i + 999);
-    if (error) throw new Error(`No se pudo leer la información: ${error.message}`);
+    if (error) { console.error('[lotes]', error.message); throw new Error('No se pudo leer la información'); }
     const filas = (data ?? []) as T[];
     out.push(...filas);
     if (filas.length < 1000) return out;
