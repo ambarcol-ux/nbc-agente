@@ -46,6 +46,27 @@ export function situacion(a: { estado: string; entrega: string; devolucion: stri
   return { texto: a.estado, alerta: false };
 }
 
+/** Una reserva como la pinta el calendario. Sin alquiler es un apartado hecho a mano en Inventario. */
+export type EnCalendario = { desde: string; hasta: string; estado: string; alquiler: { entrega: string; devolucion: string; devuelto_el: string | null } | null };
+export type EstadoDia = 'atrasado' | 'entregado' | 'reservado' | 'preparacion';
+
+/** Cómo está un artículo un día por culpa de una reserva. null = esa reserva no lo ocupa. Coincide con lo que bloquea la disponibilidad. */
+export function estadoDia(r: EnCalendario, dia: string, hoy: string): EstadoDia | null {
+  if (r.estado === 'cancelado' || dia < r.desde) return null;
+  const entrega = r.alquiler?.entrega ?? r.desde, fin = r.alquiler ? r.alquiler.devuelto_el ?? r.alquiler.devolucion : r.hasta;
+  if (dia < entrega) return 'preparacion';
+  if (dia <= fin) return r.estado === 'reservado' ? 'reservado' : 'entregado';
+  if (r.estado === 'entregado' && dia <= hoy) return 'atrasado';
+  if (r.estado === 'devuelto') return null;
+  return dia <= r.hasta || (r.estado === 'lavanderia' && dia <= hoy) ? 'preparacion' : null;
+}
+
+/** Los días de un mes AAAA-MM. */
+export function diasDelMes(mes: string) {
+  const [a, m] = mes.split('-').map(Number), n = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`);
+}
+
 export const CONTRATO_ALQUILER = `CONTRATO DE ALQUILER N.º {{numero}}
 
 Entre {{negocio}} y {{cliente}}, identificado(a) con documento {{documento}}, celular {{telefono}}, se acuerda el {{fecha}} el alquiler de:

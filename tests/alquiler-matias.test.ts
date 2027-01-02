@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bloqueo, cuentas, fechasDeEvento, situacion, type Pago } from '../lib/alquiler.ts';
+import { bloqueo, cuentas, diasDelMes, estadoDia, fechasDeEvento, situacion, type Pago } from '../lib/alquiler.ts';
 import { entra, fotosDe } from '../lib/catalogos.ts';
 import { disponibles, extender } from '../lib/inventario.ts';
 import { cuerpo, leerRespuesta, totales, type DocMatias } from '../lib/matias.ts';
@@ -38,6 +38,22 @@ test('inventario: lo atrasado y lo que está en lavandería siguen ocupados', ()
   assert.equal(disponibles('v', null, ex, extender([{ ...r, estado: 'reservado' }], '2027-01-10'), '2027-01-10'), 1);
   assert.equal(disponibles('v', null, ex, [{ ...r, estado: 'lavanderia' }], '2027-01-05'), 0);
   assert.equal(disponibles('v', null, ex, [{ ...r, estado: 'devuelto' }], '2027-01-05'), 1);
+});
+
+test('calendario: qué muestra cada día y que coincide con lo que se bloquea', () => {
+  const r = { desde: '2027-01-09', hasta: '2027-01-14', alquiler: { entrega: '2027-01-10', devolucion: '2027-01-12', devuelto_el: null } }, hoy = '2027-01-16';
+  const ver = (estado: string, dias: number[], x = {}) => dias.map((d) => estadoDia({ ...r, estado, ...x }, `2027-01-${String(d).padStart(2, '0')}`, hoy));
+  assert.deepEqual(ver('reservado', [8, 9, 10, 12, 13, 14, 15]), [null, 'preparacion', 'reservado', 'reservado', 'preparacion', 'preparacion', null]);
+  assert.deepEqual(ver('entregado', [12, 13, 16, 17]), ['entregado', 'atrasado', 'atrasado', null]);
+  assert.deepEqual(ver('devuelto', [11, 12, 13], { alquiler: { ...r.alquiler, devuelto_el: '2027-01-11' } }), ['entregado', null, null]);
+  assert.deepEqual(ver('cancelado', [10]), [null]);
+  assert.deepEqual(ver('reservado', [9, 14, 15], { alquiler: null }), ['reservado', 'reservado', null]);
+  const ex = [{ producto_id: 'v', sede_id: 's', cantidad: 1, en_mantenimiento: 0 }];
+  for (const estado of ['reservado', 'entregado', 'lavanderia', 'devuelto']) for (const d of diasDelMes('2027-01').filter((x) => x >= hoy)) {
+    const libre = disponibles('v', null, ex, extender([{ producto_id: 'v', sede_id: 's', cantidad: 1, desde: r.desde, hasta: r.hasta, estado }], hoy), d) > 0;
+    assert.equal(!estadoDia({ ...r, estado }, d, hoy), libre, `${estado} ${d}`);
+  }
+  assert.equal(diasDelMes('2028-02').length, 29);
 });
 
 test('catálogos: qué artículo entra y sus fotos', () => {
